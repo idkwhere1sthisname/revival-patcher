@@ -16,28 +16,34 @@ import sys
 import ips
 import colorama
 from tkinter import filedialog
+import json5
 import stat
 from hashlib import md5,sha256
 import subprocess
 from pathlib import Path
 
-REGIONMAP       = {"EUR":"Europe","USA":"USA","JPN":"Japan","KOR":"Korea"}
-CONSOLEMAP      = {"RVL":"Wii","TWL":"DSi"}
-RVL_COMMON_KEY  = libWiiPy.title.get_common_key(0)
-RVL_KOREAN_KEY  = libWiiPy.title.get_common_key(1)
-CMPT_KEY        = libWiiPy.title.get_common_key(2)
-TWL_COMMON_KEY  = libTWLPy.get_common_key(0)
-REMOTE_CONFIG   = {}
-ASSET_BASE      = "https://img.idkwh.ct8.pl/patcher"
+REGIONMAP           = {"EUR":"Europe","USA":"USA","JPN":"Japan","KOR":"Korea"}
+CONSOLEMAP          = {"RVL":"Wii","TWL":"DSi"}
+RVL_COMMON_KEY      = libWiiPy.title.get_common_key(0)
+RVL_KOREAN_KEY      = libWiiPy.title.get_common_key(1)
+CMPT_KEY            = libWiiPy.title.get_common_key(2)
+TWL_COMMON_KEY      = libTWLPy.get_common_key(0)
+REMOTE_CONFIG       = {}
+APPLOADER           = None
+ASSET_BASE          = "https://img.idkwh.ct8.pl/patcher"
 # magic
-U8_MAGIC        = 0x55AA382D #U8
-LZ10_DOL        = 0x11004C43
-DCMPR_DOL       = 0x00000100
-IPS_MAGIC       = 0x5041544348 #PATCH
+U8_MAGIC            = 0x55AA382D #U8
+LZ10_DOL            = 0x11004C43
+DCMPR_DOL           = 0x00000100
+IPS_MAGIC           = 0x5041544348 #PATCH
+APPLOADER_MAGIC     = 0x00000100
+RGN_APPL_SEQ_NTSC   = 0x040280021002100028001702800210
+RGN_APPL_SEQ_PAL    = 0x08028001E001E000280017028001E0
+ERR_001_SEQ         = bytes.fromhex("C0460A4BFED0753C03F80028000000408200") # seek 1 byte forward for actual byte to change
 
 DEPENDENCIES    = {}
 
-VERSION         = "1.0"
+VERSION         = "2.0"
 FORE            = colorama.Fore
 BACK            = colorama.Back
 
@@ -112,8 +118,11 @@ def unpackU8(u8path,u8outputpath):
     print(f"Unpacking {u8path} archive...")
     finalu8path = TEMPDIR/u8path
     finaloutput = TEMPDIR/u8outputpath
-    if not finalu8path.exists(): raise FileNotFoundError("u8 archive does not exist")
+    if not finalu8path.exists(): raise FileNotFoundError("U8 archive does not exist")
     with open(finalu8path,"rb") as f:
+        magic = int.from_bytes(f.read(0x04),"big")
+        if magic != U8_MAGIC: raise ValueError("File is not a U8 archive")
+        f.seek(0x00)
         u8 = f.read()
     libWiiPy.archive.u8.extract_u8(u8,finaloutput)
 def packU8(u8path,u8output): # never an IMET(?)
@@ -133,6 +142,13 @@ def downloadIps(url,output,verify=True):
     if int.from_bytes(cnt[:5],"big") != IPS_MAGIC: raise ValueError("received IPS patch is invalid")
     with open(output,"wb") as f:
         f.write(cnt)
+def dlfile(url,output,verify=True):
+    output = TEMPDIR/output
+    print(f"Downloading file from {url}...")
+    res = requests.get(url,verify=verify,headers={"User-Agent":"-"})
+    res.raise_for_status()
+    cnt = res.content
+    with open(output,"wb") as f: f.write(cnt)
 def applyIps(ipsPatchPath,originalFile,output="samefile"):
     outputprint = ""
     if outputprint == "samefile": outputprint = "to same file"
@@ -159,9 +175,9 @@ def createout(infile,outfilename):
 def rmdirSAFE(directory):
     print(f"Removing {directory}...")
     tgt = TEMPDIR/directory
-    if tgt.is_dir():
-        shutil.rmtree(tgt)
-    else: raise FileNotFoundError(f"directory does not exist: {tgt}")
+    if not tgt.exists(): raise FileNotFoundError(f"Target does not exist ({tgt})")
+    if not tgt.is_dir(): raise NotADirectoryError(f"Target is not a directory ({tgt})")
+    shutil.rmtree(tgt)
 def rmSAFE(file):
     print(f"Removing {file}...")
     tgt = TEMPDIR/file
@@ -214,6 +230,71 @@ def lz77compr(file,output="samefile",algorithm="LZ10"):
     print(f"LZ77-compressing {file} to {fmtprint}...")
     spcmd = [LZ77,f"-{cmd}",file,output]
     subprocess.run(spcmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+def copyfile(path,output):
+    path = TEMPDIR/path
+    output = TEMPDIR/output
+    print(f"Copying {path} to {output}...")
+    if not path.exists(): raise FileNotFoundError(f"File does not exist ({path})")
+    if output.exists(): raise FileExistsError(f"File already exists: {output}")
+    shutil.copy2(path,output)
+def fakesign(path,output="samefile"):
+    title = libWiiPy.title.Title()
+    print("Fakesigning WAD...")
+    path = TEMPDIR/path
+    if output == "samefile": output = path
+    else: output = TEMPDIR/output
+    if not path.is_file(): raise FileNotFoundError("File is not a WAD or it doesn't exist.")
+    with open(path,"rb") as og: wad = og.read()
+    title.load_wad(wad)
+    title.fakesign()
+    with open(output,"wb") as f: f.write(title.dump_wad())
+    isFakesigned = title.get_is_fakesigned()
+    if not isFakesigned: print("WARNING: WAD hasn't been fakesigned.")
+    else: print("Success!")
+def regionfree(path,output="samefile"):
+    title = libWiiPy.title.Title()
+    path = TEMPDIR/path
+    print("Making WAD region free...")
+    if output == "samefile": output = path
+    else: output = TEMPDIR/output
+    if not path.is_file(): raise FileNotFoundError("File doesn't exist.")
+    with open(path,"rb") as og: wad = og.read()
+    title.load_wad(wad)
+    title.tmd.region = 0x03
+    title.fakesign()
+    isFakesigned = title.get_is_fakesigned()
+    TmdRegion = title.tmd.region
+    if not isFakesigned: print("WARNING: Something went wrong while trying to fakesign the WAD.")
+    else: print("Successfully fakesigned WAD.")
+    if TmdRegion != 0x03: print("WARNING: TMD region is unchanged (%d)."%(TmdRegion))
+    else: print("Successfully made WAD region free (new region: %d)."%(TmdRegion))
+    patchedwad = title.dump_wad()
+    with open(output,"wb") as f: f.write(patchedwad)
+def setAppLoader(AppLoader):
+    global APPLOADER
+    appltmp = TEMPDIR/AppLoader
+    if not appltmp.is_file(): raise FileNotFoundError("File is not an AppLoader or it doesn't exist.")
+    with open(appltmp,"rb") as f:
+        f.seek(0x00)
+        vfy = int.from_bytes(f.read(0x04),"big")
+        if vfy != APPLOADER_MAGIC: raise ValueError("File is not an AppLoader")
+    APPLOADER = appltmp
+def clearError001(output="samefile"):
+    if output == "samefile": output = APPLOADER
+    else: output = TEMPDIR/output
+    with open(APPLOADER,"rb") as f:
+        data = bytearray(f.read())
+    offset = data.find(ERR_001_SEQ)
+    if offset == -1:
+        print("WARNING: Error 001 sequence not found")
+    else:
+        print("Patching Error 001...")
+        patchoffset = offset+len(ERR_001_SEQ)
+        data[patchoffset] = 0x04
+        with open(output,"wb") as f: f.write(data)
+def unsetAppLoader():
+    global APPLOADER
+    APPLOADER = None
 CLIENTALLOW     = {
     "applyIps":applyIps,
     "decompressDOL":decompressDOL,
@@ -233,7 +314,14 @@ CLIENTALLOW     = {
     "rename":renameSAFE,
     "sendoutput":createout,
     "rmSAFE":rmSAFE,
-    "seekreplace":seekandreplace
+    "seekreplace":seekandreplace,
+    "WADfakesign":fakesign,
+    "WADregionfree":regionfree,
+    "setAppLoader":setAppLoader,
+    "removeError001InAppLoader":clearError001,
+    "unsetAppLoader":unsetAppLoader,
+    "downloadFile":dlfile,
+    "copy":copyfile
 }
 def __executecmd(stepsJSON):
     variables = {}
@@ -260,7 +348,7 @@ def clearscreen():
 def __getremoteitemsJSON():
     ret = requests.get(f"{ASSET_BASE}/sel.db",verify=True,timeout=10,headers={"User-Agent":"-"})
     ret.raise_for_status()
-    return ret.json()
+    return json5.loads(ret.content.decode("utf-8"))
 def __getmd5(file):
     md = md5()
     with open(file,"rb") as f:
@@ -275,6 +363,7 @@ def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fi
                 input("No file chosen.\nTo exit. press CTRL+C, or press ENTER to try again...")
             except KeyboardInterrupt:
                 print("\nExiting...")
+                CleanupTempNoOutput()
                 sys.exit(0)
             continue
         with open(file,"rb") as f:
@@ -283,7 +372,7 @@ def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fi
             print("MD5 matches! Proceeding...")
             time.sleep(0.5)
             return file
-        print("MD5 mismatch (expected: %s, got: %s)"%(fileMD5.lower(),recvmd5))
+        print("MD5 mismatch (expected: %s, got: %s)"%(fileMD5.upper(),recvmd5.upper()))
         print("Please check if your file is correct and not corrupt.")
 def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=None,titleInfo=None,filetype=".wad",tkfileinfo="Installable Wii Channel",providedoriginalfile=False,fileSHA256=None):
     clearscreen()
@@ -319,11 +408,12 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
     shutil.copy2(file,totmp)
     filteredseq = stepsJSON[region]
     __executecmd(filteredseq)
+# unused for now
 def __getconfig():
     URL = f"{ASSET_BASE}/config.json"
     ret = requests.get(f"{URL}",verify=True,headers={"User-Agent":"-"})
     ret.raise_for_status()
-    return ret.json()
+    return json5.loads(ret.content.decode("utf-8"))
 
 def CleanupTemp():
     print("\nCleaning up...")
@@ -333,6 +423,14 @@ def CleanupTemp():
             func(path)
         except Exception: pass
     if TEMPDIR.exists(): shutil.rmtree(TEMPDIR,onerror=fixreadonly)
+def CleanupPatched():
+    print("Cleaning up...")
+    def fixreadonly(func,path):
+        try:
+            os.chmod(path,stat.S_IWRITE)
+            func(path)
+        except Exception: pass
+    if PATCHDIR.exists(): shutil.rmtree(PATCHDIR,onerror=fixreadonly)
 def CleanupTempNoOutput():
     def fixreadonly(func,path):
         try:
@@ -364,7 +462,7 @@ def SetRemoteDependencies():
     global DEPENDENCIES
     response = requests.get(f"{ASSET_BASE}/dependencies.db",verify=True,headers={"User-Agent":"-"})
     response.raise_for_status()
-    DEPENDENCIES = response.json()
+    DEPENDENCIES = json5.loads(response.content.decode("utf-8"))
 def DrawMenu():
     SetRemoteConfig()
     SetRemoteDependencies()
@@ -373,7 +471,7 @@ def DrawMenu():
     clearscreen()
     while True:
         clearscreen()
-        print("Select an option")
+        print("Select an option, or press CTRL+C to exit.")
         for v in opt:
             print(f"{v['index']}: {v['title']}")
         try:
@@ -387,27 +485,57 @@ def DrawMenu():
             time.sleep(1)
     selection = opt[sel-1]
     return __beginpatch(selection["console"],selection["steps"],selection["regions"],selection["title"],selection["fileMD5"],selection["version"],selection["titleId"],selection["titleAdditionalInfo"],selection["filetype"],selection["tkdescription"],selection["originalfileavailable"])
-def CheckVersion(GetBool=False):
-    r = requests.get(f"{ASSET_BASE}/version.txt",verify=True,headers={"User-Agent":"-"})
+def CheckVersion():
+    r = requests.get(f"{ASSET_BASE}/version.txt",verify=True,headers={"User-Agent":"-","Accept":"text/plain;q=1.0,*/*;q=0.0","Accept-Charset":"UTF-8;q=1.0,*;q=0.0","Accept-Language":"en-US;q=1.0,en;q=1.0,*;q=.0.0"})
     serverversion = r.text
-    if GetBool: return serverversion == VERSION
+    if r.headers.get("Content-Type","") != "text/plain": return -1
     else: return serverversion
 def main():
     clearscreen()
     print("Checking if you're on the latest version...")
-    latest = CheckVersion(True)
-    versiononserver = CheckVersion(False)
+    versiononserver = CheckVersion()
+    latest = versiononserver == VERSION
     url = "https://github.com/idkwhere1sthisname/revival-patcher/releases/latest"
-    if not latest:
+    if type(versiononserver) == int:
         while True:
-            print(f"{FORE.GREEN}A new update is available!{FORE.RESET}")
-            print(f"Current version: {FORE.RED}{VERSION}{FORE.RESET}")
-            print(f"New version: {FORE.GREEN}{versiononserver}{FORE.RESET}")
-            print(f"You can find an updated version at {url}")
-            input("Press ENTER to continue with this outdated version or CTRL+C to exit")
+            clearscreen()
+            print("Could not get latest version from server.")
+            print(f"{FORE.RED}You might be on an older version!{FORE.RESET}")
+            print(f"{FORE.GREEN}You can update by downloading the latest release from\n{url}{FORE.RESET}")
+            input("or press ENTER to continue with this (maybe) outdated version...")
             break
     else:
-        print("You are on the latest version!")
+        if not latest:
+            while True:
+                print(f"{FORE.GREEN}A new update is available!{FORE.RESET}")
+                print(f"Current version: {FORE.RED}{VERSION}{FORE.RESET}")
+                print(f"New version: {FORE.GREEN}{versiononserver}{FORE.RESET}")
+                print(f"You can find an updated version at {url}")
+                input("Press ENTER to continue with this outdated version or CTRL+C to exit")
+                break
+        elif latest:
+            print("You are on the latest version!")
+        else:
+            while True:
+                clearscreen()
+                print("Could not get latest version from server.")
+                print(f"{FORE.RED}You might be on an older version!{FORE.RESET}")
+                print(f"{FORE.GREEN}You can update by downloading the latest release from {url}{FORE.RESET}")
+                input("or press ENTER to continue with this (maybe) outdated version...")
+                break
+    if PATCHDIR.is_dir():
+        ret = None
+        while ret not in ["y","n"]:
+            clearscreen()
+            print("Patched files directory exists.")
+            print("To avoid clutter, it is recommended to delete it.")
+            print("Do so now? (Y/N)")
+            ret = input("Your choice: ").strip().lower()
+            if ret not in ["y","n"]:
+                print("Invalid input.")
+                time.sleep(2.00)
+        if ret == "y":
+            CleanupPatched()
     DrawMenu()
     CleanupTemp()
     print("All done!")
@@ -420,7 +548,7 @@ if __name__ == "__main__":
         CleanupTemp()
         print("Exiting...")
     except ValueError as e:
-        print(f"An error has occurred. Here are some details: {e}")
+        print(f"Either a server or client error has occurred. Please try again later.\nDetails: {e}")
         CleanupTempNoOutput()
     except FileNotFoundError as e:
         print(f"An error has occurred. Please try again.\nDetails:{e}")
@@ -436,6 +564,9 @@ if __name__ == "__main__":
         CleanupTempNoOutput()
     except TypeError as e:
         print(f"A server error has occurred. Please try again later.\nDetails: {e}")
+        CleanupTempNoOutput()
+    except KeyError as e:
+        print(f"A server error has occurred.\nWait a while and try again later. ({e})")
         CleanupTempNoOutput()
     except Exception as e:
         print(f"An error has occurred.\nDetails: {e}")

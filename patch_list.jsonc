@@ -1,0 +1,603 @@
+[
+    {
+        "index": 1,
+        "title": "BBC iPlayer",
+        "titleAdditionalInfo": "Please provide an original WAD file for BBC iPlayer v258, as it's missing the ticket on NUS.\n(MD5: %s)",
+        "regions": [
+            "EUR",
+            "USA"
+        ],
+        "titleId": "0001000148434A50",
+        "version": "258",
+        "steps": {
+            "EUR": [
+                {
+                    "type": "unpackWAD",
+                    "path": "original.wad",
+                    "out": "iplayer"
+                },
+                {
+                    "type": "unpackU8",
+                    "u8path": "iplayer/00000002.app",
+                    "u8outputpath": "iplayer/00000002.d"
+                },
+                {
+                    "type": "textreplace",
+                    "file": "iplayer/00000002.d/config/config.common.pcf",
+                    "old": "https://wii.nintendo.iplayer.bbc.co.uk/wiiiplayer/",
+                    "new": "http://iplayer.idkwh.ct8.pl/",
+                    "encoding": "cp932"
+                },
+                {
+                    "type": "downloadIps",
+                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/startup.ips",
+                    "output": "startup.ips"
+                },
+                {
+                    "type": "applyIps",
+                    "ipsPatchPath": "startup.ips",
+                    "originalFile": "iplayer/00000002.d/trusted/startup.swf",
+                    "output": "samefile"
+                },
+                {
+                    "type": "packU8",
+                    "u8path": "iplayer/00000002.d",
+                    "u8output": "iplayer/00000002.app.new"
+                },
+                {
+                    "type": "rmdir",
+                    "directory": "iplayer/00000002.d"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.app"
+                },
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.app.new",
+                    "newfilename": "00000002.app"
+                },
+                {
+                    "type": "decompressDOL",
+                    "path": "iplayer\\00000001.app",
+                    "output": "iplayer\\00000001.app",
+                    "isDOL": true
+                },
+                {
+                    "type": "seekreplace",
+                    "file": "iplayer/00000001.app",
+                    "offset": "0x003C75B4",
+                    "size": 4,
+                    "new": "3A2F2F00"
+                },
+                {
+                    "type": "compressDOL",
+                    "path": "iplayer\\00000001.app",
+                    "method": "LZ11",
+                    "isDOL": true
+                },
+                {
+                    "type": "packWAD",
+                    "path": "iplayer",
+                    "outwad": "iplayer_patched.wad"
+                },
+                {
+                    "type":"WADregionfree",
+                    "path":"iplayer_patched.wad"
+                },
+                {
+                    "type": "sendoutput",
+                    "infile": "iplayer_patched.wad",
+                    "outfilename": "BBC iPlayer Revival (Europe).wad"
+                }
+            ],
+            "USA": [
+                {
+                    "type": "unpackWAD",
+                    "path": "original.wad",
+                    "out": "iplayer"
+                },
+                {
+                    "type": "unpackU8",
+                    "u8path": "iplayer/00000002.app",
+                    "u8outputpath": "iplayer/00000002.d"
+                },
+                {
+                    "type": "textreplace",
+                    "file": "iplayer/00000002.d/config/config.common.pcf",
+                    "old": "https://wii.nintendo.iplayer.bbc.co.uk/wiiiplayer/",
+                    "new": "http://iplayer.idkwh.ct8.pl/",
+                    "encoding": "cp932"
+                },
+                {
+                    "type": "downloadIps",
+                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/startup.ips",
+                    "output": "startup.ips"
+                },
+                {
+                    "type": "applyIps",
+                    "ipsPatchPath": "startup.ips",
+                    "originalFile": "iplayer/00000002.d/trusted/startup.swf",
+                    "output": "samefile"
+                },
+                // enEU
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.d/config/EU/EN/config.eurgb60.pcf",
+                    "newfilename": "config.ntsc.pcf"
+                },
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.d/config/EU/EN/config.eurgb60.wide.pcf",
+                    "newfilename": "config.ntsc.wide.pcf"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.d/config/EU/EN/config.prog.eurgb60.pcf"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.d/config/EU/EN/config.prog.eurgb60.wide.pcf"
+                },
+                {
+                    "type":"rmSAFE",
+                    "file":"iplayer/00000002.d/config/EU/EN/config.pal.pcf"
+                },
+                {
+                    "type":"rmSAFE",
+                    "file":"iplayer/00000002.d/config/EU/EN/config.pal.wide.pcf"
+                },
+                {
+                    "type":"copy",
+                    "path":"iplayer/00000002.d/config/EU/EN/config.ntsc.wide.pcf",
+                    "output":"iplayer/00000002.d/config/EU/EN/config.prog.ntsc.wide.pcf"
+                },
+                {
+                    "type":"copy",
+                    "path":"iplayer/00000002.d/config/EU/EN/config.ntsc.pcf",
+                    "output":"iplayer/00000002.d/config/EU/EN/config.prog.ntsc.pcf"
+                },
+                // esEU
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.d/config/EU/ES/config.eurgb60.pcf",
+                    "newfilename": "config.ntsc.pcf"
+                },
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.d/config/EU/ES/config.eurgb60.wide.pcf",
+                    "newfilename": "config.ntsc.wide.pcf"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.d/config/EU/ES/config.prog.eurgb60.pcf"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.d/config/EU/ES/config.prog.eurgb60.wide.pcf"
+                },
+                {
+                    "type":"rmSAFE",
+                    "file":"iplayer/00000002.d/config/EU/ES/config.pal.pcf"
+                },
+                {
+                    "type":"rmSAFE",
+                    "file":"iplayer/00000002.d/config/EU/ES/config.pal.wide.pcf"
+                },
+                {
+                    "type":"copy",
+                    "path":"iplayer/00000002.d/config/EU/ES/config.ntsc.wide.pcf",
+                    "output":"iplayer/00000002.d/config/EU/ES/config.prog.ntsc.wide.pcf"
+                },
+                {
+                    "type":"copy",
+                    "path":"iplayer/00000002.d/config/EU/ES/config.ntsc.pcf",
+                    "output":"iplayer/00000002.d/config/EU/ES/config.prog.ntsc.pcf"
+                },
+                // frEU
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.d/config/EU/FR/config.eurgb60.pcf",
+                    "newfilename": "config.ntsc.pcf"
+                },
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.d/config/EU/FR/config.eurgb60.wide.pcf",
+                    "newfilename": "config.ntsc.wide.pcf"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.d/config/EU/FR/config.prog.eurgb60.pcf"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.d/config/EU/FR/config.prog.eurgb60.wide.pcf"
+                },
+                {
+                    "type":"rmSAFE",
+                    "file":"iplayer/00000002.d/config/EU/FR/config.pal.pcf"
+                },
+                {
+                    "type":"rmSAFE",
+                    "file":"iplayer/00000002.d/config/EU/FR/config.pal.wide.pcf"
+                },
+                {
+                    "type":"copy",
+                    "path":"iplayer/00000002.d/config/EU/FR/config.ntsc.wide.pcf",
+                    "output":"iplayer/00000002.d/config/EU/FR/config.prog.ntsc.wide.pcf"
+                },
+                {
+                    "type":"copy",
+                    "path":"iplayer/00000002.d/config/EU/FR/config.ntsc.pcf",
+                    "output":"iplayer/00000002.d/config/EU/FR/config.prog.ntsc.pcf"
+                },
+                // remove to save space, these languages aren't available in USA consoles
+                {
+                    "type":"rmdir",
+                    "directory":"iplayer/00000002.d/config/EU/DE"
+                },
+                {
+                    "type":"rmdir",
+                    "directory":"iplayer/00000002.d/config/EU/IT"
+                },
+                {
+                    "type":"rmdir",
+                    "directory":"iplayer/00000002.d/config/EU/NL"
+                },
+                {
+                    "type": "decompressDOL",
+                    "path": "iplayer\\00000001.app",
+                    "output": "iplayer\\00000001.app",
+                    "isDOL": true
+                },
+                {
+                    "type": "seekreplace",
+                    "file": "iplayer/00000001.app",
+                    "offset": "0x003C75B4",
+                    "size": 4,
+                    "new": "3A2F2F00"
+                },
+                {
+                    "type": "compressDOL",
+                    "path": "iplayer\\00000001.app",
+                    "method": "LZ11",
+                    "isDOL": true
+                },
+                {
+                    "type": "packU8",
+                    "u8path": "iplayer/00000002.d",
+                    "u8output": "iplayer/00000002.app.new"
+                },
+                {
+                    "type": "rmdir",
+                    "directory": "iplayer/00000002.d"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.app"
+                },
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.app.new",
+                    "newfilename": "00000002.app"
+                },
+                {
+                    "type": "packWAD",
+                    "path": "iplayer",
+                    "outwad": "iplayer_patched.wad"
+                },
+                {
+                    "type":"WADregionfree",
+                    "path":"iplayer_patched.wad"
+                },
+                {
+                    "type": "sendoutput",
+                    "infile": "iplayer_patched.wad",
+                    "outfilename": "BBC iPlayer Revival (USA).wad"
+                }
+            ],
+            "Europe (Kirby TV Dialog)": [
+                {
+                    "type": "unpackWAD",
+                    "path": "original.wad",
+                    "out": "iplayer"
+                },
+                {
+                    "type": "unpackU8",
+                    "u8path": "iplayer/00000002.app",
+                    "u8outputpath": "iplayer/00000002.d"
+                },
+                {
+                    "type": "textreplace",
+                    "file": "iplayer/00000002.d/config/config.common.pcf",
+                    "old": "https://wii.nintendo.iplayer.bbc.co.uk/wiiiplayer/",
+                    "new": "http://iplayer.idkwh.ct8.pl/",
+                    "encoding": "cp932"
+                },
+                {
+                    "type": "downloadIps",
+                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/startup.ips",
+                    "output": "startup.ips"
+                },
+                {
+                    "type": "applyIps",
+                    "ipsPatchPath": "startup.ips",
+                    "originalFile": "iplayer/00000002.d/trusted/startup.swf",
+                    "output": "samefile"
+                },
+                {
+                    "type": "downloadIps",
+                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/dialog.ips",
+                    "output": "ktvdialog.ips"
+                },
+                {
+                    "type": "decompressDOL",
+                    "path": "iplayer\\00000002.d\\layout\\EU\\EN\\dialog.bin",
+                    "output": "iplayer\\00000002.d\\layout\\EU\\EN\\dialog.bin",
+                    "isDOL": false
+                },
+                {
+                    "type": "applyIps",
+                    "ipsPatchPath": "ktvdialog.ips",
+                    "originalFile": "iplayer/00000002.d/layout/EU/EN/dialog.bin",
+                    "output": "samefile"
+                },
+                {
+                    "type": "compressDOL",
+                    "path": "iplayer\\00000002.d\\layout\\EU\\EN\\dialog.bin",
+                    "method": "LZ11",
+                    "isDOL": false
+                },
+                {
+                    "type": "packU8",
+                    "u8path": "iplayer/00000002.d",
+                    "u8output": "iplayer/00000002.app.new"
+                },
+                {
+                    "type": "rmdir",
+                    "directory": "iplayer/00000002.d"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "iplayer/00000002.app"
+                },
+                {
+                    "type": "rename",
+                    "file": "iplayer/00000002.app.new",
+                    "newfilename": "00000002.app"
+                },
+                {
+                    "type": "decompressDOL",
+                    "path": "iplayer\\00000001.app",
+                    "output": "iplayer\\00000001.app",
+                    "isDOL": true
+                },
+                {
+                    "type": "seekreplace",
+                    "file": "iplayer/00000001.app",
+                    "offset": "0x003C75B4",
+                    "size": 4,
+                    "new": "3A2F2F00"
+                },
+                {
+                    "type": "compressDOL",
+                    "path": "iplayer\\00000001.app",
+                    "method": "LZ11",
+                    "isDOL": true
+                },
+                {
+                    "type": "packWAD",
+                    "path": "iplayer",
+                    "outwad": "iplayer_patched.wad"
+                },
+                {
+                    "type":"WADregionfree",
+                    "path":"iplayer_patched.wad"
+                },
+                {
+                    "type": "sendoutput",
+                    "infile": "iplayer_patched.wad",
+                    "outfilename": "BBC iPlayer Revival (Europe) (Kirby TV Dialog).wad"
+                }
+            ]
+        },
+        "originalfileavailable": false,
+        "fileMD5": "8199A2F856BBD282068D89EB53160BAE",
+        "filetype": ".wad",
+        "tkdescription": "Installable Wii Channel",
+        "console": "RVL"
+    },
+    {
+        "index": 2,
+        "title": "Metroid Prime 3 Preview",
+        "titleAdditionalInfo": "Please provide an original WAD file for Metroid Prime 3 Preview, as it's missing the ticket on NUS.\n(MD5: %s)",
+        "originalfileavailable": false,
+        "filetype": ".wad",
+        "tkdescription": "Installable Wii Channel",
+        "console": "RVL",
+        "fileMD5": {
+            "EUR": "2182AE9031861EAA3DA19D5BC5120A1B",
+            "USA": "2140D8010D6ABA0FB273EF62C2AF3FA4"
+        },
+        "titleId": "",
+        "version": "0",
+        "regions": [
+            "EUR",
+            "USA"
+        ],
+        "steps": {
+            "EUR": [
+                {
+                    "type": "unpackWAD",
+                    "path": "original.wad",
+                    "out": "mp3p-eu"
+                },
+                {
+                    "type": "unpackU8",
+                    "u8path": "mp3p-eu/00000002.app",
+                    "u8outputpath": "mp3p-eu/00000002.tmp"
+                },
+                {
+                    "type": "unpackU8",
+                    "u8path": "mp3p-eu/00000002.tmp/html.arc",
+                    "u8outputpath": "mp3p-eu/00000002.tmp/htmlarc"
+                },
+                {
+                    "type": "textreplace",
+                    "file": "mp3p-eu/00000002.tmp/htmlarc/wiichannel_html/video.js",
+                    "old": "https://a248.e.akamai.net/f/248/37672/1h/metroidprime.wapp.wii.com/eu/",
+                    "new": "http://mp3p.idkwh.ct8.pl/eu/"
+                },
+                {
+                    "type": "packU8",
+                    "u8path": "mp3p-eu/00000002.tmp/htmlarc",
+                    "u8output": "mp3p-eu/00000002.tmp/html.arc.new"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "mp3p-eu/00000002.tmp/html.arc"
+                },
+                {
+                    "type": "rmdir",
+                    "directory": "mp3p-eu/00000002.tmp/htmlarc"
+                },
+                {
+                    "type": "rename",
+                    "file": "mp3p-eu/00000002.tmp/html.arc.new",
+                    "newfilename": "html.arc"
+                },
+                {
+                    "type": "packU8",
+                    "u8path": "mp3p-eu/00000002.tmp",
+                    "u8output": "mp3p-eu/00000002.new"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "mp3p-eu/00000002.app"
+                },
+                {
+                    "type": "rename",
+                    "file": "mp3p-eu/00000002.new",
+                    "newfilename": "00000002.app"
+                },
+                {
+                    "type": "rmdir",
+                    "directory": "mp3p-eu/00000002.tmp"
+                },
+                {
+                    "type": "decompressDOL",
+                    "path": "mp3p-eu\\00000001.app",
+                    "output": "mp3p-eu\\00000001.app",
+                    "isDOL": true
+                },
+                {
+                    "type": "seekreplace",
+                    "file": "mp3p-eu/00000001.app",
+                    "offset": "0x00223E14",
+                    "size": 76,
+                    "new": "3A2F2F6D7033702E69646B77682E6374382E706C2F65752F766964656F732E747874000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                },
+                {
+                    "type": "packWAD",
+                    "path": "mp3p-eu",
+                    "outwad": "mp3p-eu.wad"
+                },
+                {
+                    "type":"WADregionfree",
+                    "path":"mp3p-eu.wad"
+                },
+                {
+                    "type": "sendoutput",
+                    "infile": "mp3p-eu.wad",
+                    "outfilename": "Metroid Prime 3 Preview Revival (Europe).wad"
+                }
+            ],
+            "USA": [
+                {
+                    "type": "unpackWAD",
+                    "path": "original.wad",
+                    "out": "mp3p-us"
+                },
+                {
+                    "type": "unpackU8",
+                    "u8path": "mp3p-us/00000002.app",
+                    "u8outputpath": "mp3p-us/00000002.tmp"
+                },
+                {
+                    "type": "unpackU8",
+                    "u8path": "mp3p-us/00000002.tmp/html.arc",
+                    "u8outputpath": "mp3p-us/00000002.tmp/htmlarc"
+                },
+                {
+                    "type": "textreplace",
+                    "file": "mp3p-us/00000002.tmp/htmlarc/wiichannel_html/video.js",
+                    "old": "https://a248.e.akamai.net/f/248/37672/1h/metroidprime.wapp.wii.com/",
+                    "new": "http://mp3p.idkwh.ct8.pl/us/"
+                },
+                {
+                    "type": "packU8",
+                    "u8path": "mp3p-us/00000002.tmp/htmlarc",
+                    "u8output": "mp3p-us/00000002.tmp/html.arc.new"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "mp3p-us/00000002.tmp/html.arc"
+                },
+                {
+                    "type": "rmdir",
+                    "directory": "mp3p-us/00000002.tmp/htmlarc"
+                },
+                {
+                    "type": "rename",
+                    "file": "mp3p-us/00000002.tmp/html.arc.new",
+                    "newfilename": "html.arc"
+                },
+                {
+                    "type": "packU8",
+                    "u8path": "mp3p-us/00000002.tmp",
+                    "u8output": "mp3p-us/00000002.new"
+                },
+                {
+                    "type": "rmSAFE",
+                    "file": "mp3p-us/00000002.app"
+                },
+                {
+                    "type": "rename",
+                    "file": "mp3p-us/00000002.new",
+                    "newfilename": "00000002.app"
+                },
+                {
+                    "type": "rmdir",
+                    "directory": "mp3p-us/00000002.tmp"
+                },
+                {
+                    "type": "decompressDOL",
+                    "path": "mp3p-us\\00000001.app",
+                    "output": "mp3p-us\\00000001.app",
+                    "isDOL": true
+                },
+                {
+                    "type": "seekreplace",
+                    "file": "mp3p-us/00000001.app",
+                    "offset": "0x0022392C",
+                    "size": 73,
+                    "new": "3A2F2F6D7033702E69646B77682E6374382E706C2F75732F766964656F732E747874000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                },
+                {
+                    "type": "packWAD",
+                    "path": "mp3p-us",
+                    "outwad": "mp3p-us.wad"
+                },
+                {
+                    "type":"WADregionfree",
+                    "path":"mp3p-us.wad"
+                },
+                {
+                    "type": "sendoutput",
+                    "infile": "mp3p-us.wad",
+                    "outfilename": "Metroid Prime 3 Preview Revival (USA).wad"
+                }
+            ]
+        }
+    }
+]

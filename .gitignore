@@ -1,0 +1,6 @@
+temp/**
+patched/**
+*.wad
+__pycache__/**
+dist/**
+build/**

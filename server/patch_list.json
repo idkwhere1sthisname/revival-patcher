@@ -77,6 +77,10 @@
                     "isDOL": true
                 },
                 {
+                    "type": "fixTicketCommonKey",
+                    "path": "iplayer"
+                },
+                {
                     "type": "packWAD",
                     "path": "iplayer",
                     "outwad": "iplayer_patched.wad"
@@ -120,7 +124,6 @@
                     "originalFile": "iplayer/00000002.d/trusted/startup.swf",
                     "output": "samefile"
                 },
-                // enEU
                 {
                     "type": "rename",
                     "file": "iplayer/00000002.d/config/EU/EN/config.eurgb60.pcf",
@@ -157,7 +160,6 @@
                     "path":"iplayer/00000002.d/config/EU/EN/config.ntsc.pcf",
                     "output":"iplayer/00000002.d/config/EU/EN/config.prog.ntsc.pcf"
                 },
-                // esEU
                 {
                     "type": "rename",
                     "file": "iplayer/00000002.d/config/EU/ES/config.eurgb60.pcf",
@@ -194,7 +196,6 @@
                     "path":"iplayer/00000002.d/config/EU/ES/config.ntsc.pcf",
                     "output":"iplayer/00000002.d/config/EU/ES/config.prog.ntsc.pcf"
                 },
-                // frEU
                 {
                     "type": "rename",
                     "file": "iplayer/00000002.d/config/EU/FR/config.eurgb60.pcf",
@@ -231,7 +232,6 @@
                     "path":"iplayer/00000002.d/config/EU/FR/config.ntsc.pcf",
                     "output":"iplayer/00000002.d/config/EU/FR/config.prog.ntsc.pcf"
                 },
-                // remove to save space, these languages aren't available in USA consoles
                 {
                     "type":"rmdir",
                     "directory":"iplayer/00000002.d/config/EU/DE"
@@ -280,6 +280,10 @@
                     "type": "rename",
                     "file": "iplayer/00000002.app.new",
                     "newfilename": "00000002.app"
+                },
+                {
+                    "type": "fixTicketCommonKey",
+                    "path": "iplayer"
                 },
                 {
                     "type": "packWAD",
@@ -384,6 +388,10 @@
                     "path": "iplayer\\00000001.app",
                     "method": "LZ11",
                     "isDOL": true
+                },
+                {
+                    "type": "fixTicketCommonKey",
+                    "path": "iplayer"
                 },
                 {
                     "type": "packWAD",
@@ -498,6 +506,10 @@
                     "new": "3A2F2F6D7033702E69646B77682E6374382E706C2F65752F766964656F732E747874000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
                 },
                 {
+                    "type": "fixTicketCommonKey",
+                    "path": "mp3p-eu"
+                },
+                {
                     "type": "packWAD",
                     "path": "mp3p-eu",
                     "outwad": "mp3p-eu.wad"
@@ -582,6 +594,10 @@
                     "offset": "0x0022392C",
                     "size": 73,
                     "new": "3A2F2F6D7033702E69646B77682E6374382E706C2F75732F766964656F732E747874000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                },
+                {
+                    "type": "fixTicketCommonKey",
+                    "path": "mp3p-us"
                 },
                 {
                     "type": "packWAD",

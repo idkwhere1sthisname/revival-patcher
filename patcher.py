@@ -10,17 +10,18 @@ from Crypto.Cipher import AES
 import libWiiPy
 import libTWLPy
 import shutil
-import zipfile as zip
+import zipfile
 import time
 import sys
 import ips
 import colorama
 from tkinter import filedialog
-import json5
+import json
 import stat
 from hashlib import md5,sha256
 import subprocess
 from pathlib import Path
+import platform
 
 REGIONMAP           = {"EUR":"Europe","USA":"USA","JPN":"Japan","KOR":"Korea"}
 CONSOLEMAP          = {"RVL":"Wii","TWL":"DSi"}
@@ -31,6 +32,9 @@ TWL_COMMON_KEY      = libTWLPy.get_common_key(0)
 REMOTE_CONFIG       = {}
 APPLOADER           = None
 ASSET_BASE          = "https://img.idkwh.ct8.pl/patcher"
+PLATFORM            = platform.system().lower()
+SUPPORTED_PLATFORMS = ["windows"]
+
 # magic
 U8_MAGIC            = 0x55AA382D #U8
 LZ10_DOL            = 0x11004C43
@@ -43,7 +47,7 @@ ERR_001_SEQ         = bytes.fromhex("C0460A4BFED0753C03F80028000000408200") # se
 
 DEPENDENCIES    = {}
 
-VERSION         = "2.0"
+VERSION         = "3.0"
 FORE            = colorama.Fore
 BACK            = colorama.Back
 
@@ -53,6 +57,20 @@ else:
     DIR         = Path(__file__).resolve().parent
 TEMPDIR         = DIR/"temp"
 PATCHDIR        = DIR/"patched"
+
+session = requests.Session()
+session.verify = True
+session.headers.update({
+    "User-Agent": "-",
+    "Accept-Language": "en-US;q=1.0, en;q=1.0, *;q=.0.0",
+    "Accept-Encoding": "gzip;q=1.0, identity;q=0.9; *;q=0.5",
+})
+
+colorama.init(autoreset=True)
+
+def _unix_path(path):
+    path = str(path).replace("\\","/")
+    return Path(path)
 
 def bytereplace(file,old,new):
     with open(file,"rb") as f:
@@ -76,44 +94,174 @@ def textreplace(file,old,new,encoding="utf-8"):
     data = data.replace(old,new)
     with open(finalfilepath,"w",encoding=encoding) as g:
         g.write(data)
-def decompressDOL(path,output="00000001",isDOL=True):
+def decompressDOL(path:Path,output="00000001.app",isDOL=True):
     if isDOL: print("Decompressing DOL...")
     else: print(f"Decompressing {path}...")
-    LZX = TEMPDIR/"LZX.exe"
     path = TEMPDIR/path
     output = TEMPDIR/output
-    cmd = [LZX,"-d",path,output]
-    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    kwargs = {}
+    if PLATFORM == "windows":
+        LZX = TEMPDIR/"LZX.exe"
+        cmd = [LZX,"-d",path,output]
+    else:
+        path = _unix_path(path)
+        output = _unix_path(output)
+        if path.resolve() == output.resolve():
+            output = path.with_name(path.name+".dcmpr")
+        NSMBW_COMPRESS = str(TEMPDIR/"nsmbw-compress")
+        cmd = [NSMBW_COMPRESS,"-x",str(path.relative_to(TEMPDIR)),"-o",str(output.relative_to(TEMPDIR))]
+        kwargs["cwd"] = str(TEMPDIR)
+    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,**kwargs)
+    if PLATFORM != "windows":
+        path.unlink()
+        shutil.move(str(output),str(path))
+
 def compressDOL(path,method="LZ11",isDOL=True):
     if isDOL: print(f"Compressing DOL using {method}...")
     else: print(f"Compressing {path} using {method}...")
     cmd = "evb"
-    LZX = TEMPDIR/"LZX.exe"
     path = TEMPDIR/path
-    if method == "LZ11":
-        cmd = "evb"
-    elif method == "WRAMBE":
-        cmd = "ewb"
-    elif method == "VRAMLE":
-        cmd = "evl"
-    elif method == "LZ40":
-        cmd = "ewl"
-    cmd = [LZX,f"-{cmd}",path,path]
-    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    kwargs = {}
+    if PLATFORM == "windows":
+        LZX = TEMPDIR/"LZX.exe"
+        if method == "LZ11":
+            cmd = "evb"
+        elif method == "WRAMBE":
+            cmd = "ewb"
+        elif method == "VRAMLE":
+            cmd = "evl"
+        elif method == "LZ40":
+            cmd = "ewl"
+        cmd = [LZX,f"-{cmd}",path,path]
+    else:
+        NSMBW_COMPRESS = TEMPDIR/"nsmbw-compress"
+        path = _unix_path(path)
+        output = path.with_name(path.name+".cmpr")
+        cmd = [NSMBW_COMPRESS,"-t","lz",str(path.relative_to(TEMPDIR)),"-o",str(output.relative_to(TEMPDIR))]
+        kwargs["cwd"] = str(TEMPDIR)
+    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,**kwargs)
+    if PLATFORM != "windows":
+        if not output.is_file():
+            raise FileNotFoundError("Compression failed. Please try again")
+        shutil.move(str(output),str(path))
 def unpackWAD(path,out):
     print("Unpacking WAD...")
-    sharpii = TEMPDIR/"Sharpii.exe"
     finalpath = TEMPDIR/path
     finaldir = TEMPDIR/out
-    cmd = [sharpii,"WAD","-u",finalpath,finaldir]
-    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-def packWAD(path,outwad):
+    finaldir.mkdir(parents=True,exist_ok=True)
+    if PLATFORM == "windows":
+        sharpii = TEMPDIR/"Sharpii.exe"
+        cmd = [sharpii,"WAD","-u",finalpath,finaldir]
+        subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    else:
+        with open(finalpath,"rb") as f:
+            wadbytes = f.read()
+        wad = libWiiPy.title.WAD()
+        wad.load(wadbytes)
+        tmd = libWiiPy.title.TMD()
+        tmd.load(wad.get_tmd_data())
+        ticket = libWiiPy.title.Ticket()
+        ticket.load(wad.get_ticket_data())
+        tkey = ticket.get_title_key()
+        titleId = ticket.title_id.hex().lower()
+        ticketfile = finaldir/f"{titleId}.tik"
+        tmdfile = finaldir/f"{titleId}.tmd"
+        certfile = finaldir/f"{titleId}.cert"
+        certdata = wad.get_cert_data()
+        ticketdata = wad.get_ticket_data()
+        tmddata = wad.get_tmd_data()
+        imet = finaldir/"00000000.app"
+        trailer = finaldir/f"{titleId}.footer"
+        if ticketdata and not ticketfile.is_file():
+            ticketfile.write_bytes(ticketdata)
+        if tmddata and not tmdfile.is_file():
+            tmdfile.write_bytes(tmddata)
+        if certdata and not certfile.is_file():
+            certfile.write_bytes(certdata)
+        contentRegion = libWiiPy.title.ContentRegion()
+        contentRegion.load(wad.get_content_data(),tmd.content_records)
+        contents = contentRegion.get_contents(tkey)
+        for record,content in zip(tmd.content_records,contents):
+            contentId = record.content_id
+            contentName = f"{contentId:08X}.app"
+            outcontent = finaldir/contentName
+            with open(outcontent,"wb") as f:
+                f.write(content)
+        if imet.is_file() and not trailer.is_file():
+            shutil.copy2(imet,trailer)
+def packWAD(path:Path,outwad:Path):
     print("Packing WAD...")
     path = TEMPDIR/path
     outwad = TEMPDIR/outwad
-    sharpii = TEMPDIR/"Sharpii.exe"
-    cmd = [sharpii,"WAD","-p",path,outwad]
-    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    if PLATFORM == "windows":
+        sharpii = TEMPDIR/"Sharpii.exe"
+        cmd = [sharpii,"WAD","-p",path,outwad]
+        subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    else:
+        title = libWiiPy.title.Title()
+        tmds = list(path.glob("*.tmd"))
+        if not tmds:
+            raise FileNotFoundError("TMD file not found")
+        tmd = tmds[0]
+        titleId = tmd.stem.lower()
+        tik = path/f"{titleId}.tik"
+        cert = path/f"{titleId}.cert"
+        trailer = path/f"{titleId}.footer"
+        if not trailer.is_file():
+            trailer = path/f"{titleId}.trailer"
+        if not trailer.is_file():
+            trailer = path/"00000000.app"
+        if not trailer.is_file():
+            raise TypeError("Banner file not found")
+        for f in (tik,tmd):
+            if not f.is_file():
+                raise FileNotFoundError("Missing required file: %s"%(f))
+        with open(tmd,"rb") as f:
+            title.load_tmd(f.read())
+        with open(tik,"rb") as f:
+            title.load_ticket(f.read())
+        with open(cert,"rb") as f:
+            title.load_cert_chain(f.read())
+        title.load_content_records()
+        for record in title.tmd.content_records:
+            contentId = record.content_id
+            idx = record.index
+            contentType = record.content_type
+            contentIdFilename = f"{contentId:08X}.app"
+            contentIdPath = path/contentIdFilename
+            if not contentIdPath.is_file():
+                raise FileNotFoundError("Missing content ID #%s"%(str(contentId)))
+            with open(contentIdPath,"rb") as f:
+                contentIdBytes = f.read()
+            title.set_content(contentIdBytes,idx,contentId,contentType)
+        wad = title.dump_wad()
+        with open(outwad,"wb") as f:
+            f.write(wad)
+def FixTicketCommonKey(path:Path,KeyType:int=0x00): # 0x0: wii, 0x1: korea, 0x2: vwii
+    if PLATFORM == "windows":
+        path = TEMPDIR/path
+    else:
+        path = _unix_path(TEMPDIR/path)
+    tiks = list(path.glob("*.tik"))
+    if not tiks:
+        raise FileNotFoundError("Ticket file not found")
+    if len(tiks) > 1:
+        raise FileExistsError("More than 1 tickets found")
+    if not 0 <= KeyType <= 2:
+        raise ValueError("Invalid common key index (%d)"%(KeyType))
+    tik = tiks[0]
+    with open(tik,"rb") as f:
+        tikbytes = f.read()
+    ticket = libWiiPy.title.Ticket()
+    ticket.load(tikbytes)
+    existingIndex = ticket.common_key_index
+    if existingIndex == KeyType:
+        return
+    else:
+        print("Changing common key index on ticket...")
+        ticket.common_key_index = KeyType
+    with open(tik,"wb") as f:
+        f.write(ticket.dump())
 def unpackU8(u8path,u8outputpath):
     print(f"Unpacking {u8path} archive...")
     finalu8path = TEMPDIR/u8path
@@ -136,7 +284,7 @@ def packU8(u8path,u8output): # never an IMET(?)
 def downloadIps(url,output,verify=True):
     output = TEMPDIR/output
     print(f"Downloading IPS from {url}...")
-    res = requests.get(url,verify=verify,headers={"User-Agent":"-"})
+    res = session.get(url,verify=verify)
     res.raise_for_status()
     cnt = res.content
     if int.from_bytes(cnt[:5],"big") != IPS_MAGIC: raise ValueError("received IPS patch is invalid")
@@ -145,7 +293,7 @@ def downloadIps(url,output,verify=True):
 def dlfile(url,output,verify=True):
     output = TEMPDIR/output
     print(f"Downloading file from {url}...")
-    res = requests.get(url,verify=verify,headers={"User-Agent":"-"})
+    res = session.get(url,verify=verify)
     res.raise_for_status()
     cnt = res.content
     with open(output,"wb") as f: f.write(cnt)
@@ -295,34 +443,37 @@ def clearError001(output="samefile"):
 def unsetAppLoader():
     global APPLOADER
     APPLOADER = None
+
 CLIENTALLOW     = {
-    "applyIps":applyIps,
-    "decompressDOL":decompressDOL,
-    "compressDOL":compressDOL,
-    "downloadIps":downloadIps,
-    "unpackWAD":unpackWAD,
-    "packWAD":packWAD,
-    "unpackU8":unpackU8,
-    "packU8":packU8,
-    "lz77decompress":lz77decompr,
-    "lz77compress":lz77compr,
-    "byteseek":byteseek,
-    "bytereplace":bytereplace,
-    "textfind":textfind,
-    "textreplace":textreplace,
-    "rmdir":rmdirSAFE,
-    "rename":renameSAFE,
-    "sendoutput":createout,
-    "rmSAFE":rmSAFE,
-    "seekreplace":seekandreplace,
-    "WADfakesign":fakesign,
-    "WADregionfree":regionfree,
-    "setAppLoader":setAppLoader,
-    "removeError001InAppLoader":clearError001,
-    "unsetAppLoader":unsetAppLoader,
-    "downloadFile":dlfile,
-    "copy":copyfile
+    "applyIps": applyIps,
+    "decompressDOL": decompressDOL,
+    "compressDOL": compressDOL,
+    "downloadIps": downloadIps,
+    "unpackWAD": unpackWAD,
+    "packWAD": packWAD,
+    "unpackU8": unpackU8,
+    "packU8": packU8,
+    "lz77decompress": lz77decompr,
+    "lz77compress": lz77compr,
+    "byteseek": byteseek,
+    "bytereplace": bytereplace,
+    "textfind": textfind,
+    "textreplace": textreplace,
+    "rmdir": rmdirSAFE,
+    "rename": renameSAFE,
+    "sendoutput": createout,
+    "rmSAFE": rmSAFE,
+    "seekreplace": seekandreplace,
+    "WADfakesign": fakesign,
+    "WADregionfree": regionfree,
+    "setAppLoader": setAppLoader,
+    "removeError001InAppLoader": clearError001,
+    "unsetAppLoader": unsetAppLoader,
+    "downloadFile": dlfile,
+    "copy": copyfile,
+    "fixTicketCommonKey": FixTicketCommonKey,
 }
+
 def __executecmd(stepsJSON):
     variables = {}
     for step in stepsJSON:
@@ -341,14 +492,14 @@ def __executecmd(stepsJSON):
             variables[step["save"]] = result
 
 def clearscreen():
-    if os.name == "nt":
-        os.system("cls")
+    if PLATFORM == "windows":
+        subprocess.run("cls",shell=True)
     else:
-        os.system("clear")
+        subprocess.run("clear",shell=True)
 def __getremoteitemsJSON():
-    ret = requests.get(f"{ASSET_BASE}/sel.db",verify=True,timeout=10,headers={"User-Agent":"-"})
+    ret = session.get(f"{ASSET_BASE}/patch_list.json",verify=True,timeout=10,headers={"User-Agent":"-"})
     ret.raise_for_status()
-    return json5.loads(ret.content.decode("utf-8"))
+    return json.loads(ret.content.decode("utf-8"))
 def __getmd5(file):
     md = md5()
     with open(file,"rb") as f:
@@ -363,7 +514,7 @@ def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fi
                 input("No file chosen.\nTo exit. press CTRL+C, or press ENTER to try again...")
             except KeyboardInterrupt:
                 print("\nExiting...")
-                CleanupTempNoOutput()
+                Cleanup()
                 sys.exit(0)
             continue
         with open(file,"rb") as f:
@@ -411,33 +562,23 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
 # unused for now
 def __getconfig():
     URL = f"{ASSET_BASE}/config.json"
-    ret = requests.get(f"{URL}",verify=True,headers={"User-Agent":"-"})
+    ret = session.get(f"{URL}")
     ret.raise_for_status()
-    return json5.loads(ret.content.decode("utf-8"))
+    return ret.json()
 
-def CleanupTemp():
-    print("\nCleaning up...")
-    def fixreadonly(func,path):
-        try:
-            os.chmod(path,stat.S_IWRITE)
-            func(path)
-        except Exception: pass
-    if TEMPDIR.exists(): shutil.rmtree(TEMPDIR,onerror=fixreadonly)
-def CleanupPatched():
-    print("Cleaning up...")
-    def fixreadonly(func,path):
-        try:
-            os.chmod(path,stat.S_IWRITE)
-            func(path)
-        except Exception: pass
-    if PATCHDIR.exists(): shutil.rmtree(PATCHDIR,onerror=fixreadonly)
-def CleanupTempNoOutput():
-    def fixreadonly(func,path):
-        try:
-            os.chmod(path,stat.S_IWRITE)
-            func(path)
-        except Exception: pass
-    if TEMPDIR.exists(): shutil.rmtree(TEMPDIR,onerror=fixreadonly)
+def _fixreadonly(func,path):
+    try:
+        os.chmod(path,stat.S_IWRITE)
+        func(path)
+    except Exception:
+        pass
+
+def Cleanup(patchdir=False,printmessage=False):
+    if printmessage:
+        print("\nCleaning up...")
+    _rmdir = PATCHDIR if patchdir else TEMPDIR
+    if _rmdir.exists() and _rmdir.is_dir():
+        shutil.rmtree(_rmdir,onerror=_fixreadonly)
 def SetRemoteConfig():
     global REMOTE_CONFIG
     REMOTE_CONFIG = __getconfig()
@@ -446,23 +587,32 @@ def DownloadRemoteDependencies():
     for name, url in DEPENDENCIES.items():
         print(f"Downloading {name}...")
         ext = os.path.splitext(url.split("?")[0])[1].lstrip(".")
-        path = TEMPDIR/f"{name}.{ext}"
-        if path.exists(): continue
-        response = requests.get(url,stream=True,verify=True,headers={"User-Agent": "-"})
+        filename = f"{name}.{ext}" if ext else f"{name}"
+        path = TEMPDIR/filename
+        if path.exists():
+            continue
+        response = session.get(url,stream=True)
         response.raise_for_status()
         with open(path, "wb") as f:
             for c in response.iter_content(chunk_size=8192):
                 f.write(c)
         if ext == "zip":
             print(f"Extracting {name}...")
-            with zip.ZipFile(path, "r") as z:
+            with zipfile.ZipFile(path, "r") as z:
                 z.extractall(TEMPDIR)
             path.unlink()
 def SetRemoteDependencies():
-    global DEPENDENCIES
-    response = requests.get(f"{ASSET_BASE}/dependencies.db",verify=True,headers={"User-Agent":"-"})
+    global DEPENDENCIES, SUPPORTED_PLATFORMS
+    response = session.get(f"{ASSET_BASE}/dependencies.json")
     response.raise_for_status()
-    DEPENDENCIES = json5.loads(response.content.decode("utf-8"))
+    resp = response.json()
+    SUPPORTED_PLATFORMS = resp.get("supported",{})
+    if PLATFORM not in SUPPORTED_PLATFORMS:
+        clearscreen()
+        print("Sorry! Your OS isn't supported at this time")
+        print("Please check back later. (%s)"%(PLATFORM.capitalize()))
+        sys.exit(-1)
+    DEPENDENCIES = resp.get(PLATFORM)
 def DrawMenu():
     SetRemoteConfig()
     SetRemoteDependencies()
@@ -486,7 +636,7 @@ def DrawMenu():
     selection = opt[sel-1]
     return __beginpatch(selection["console"],selection["steps"],selection["regions"],selection["title"],selection["fileMD5"],selection["version"],selection["titleId"],selection["titleAdditionalInfo"],selection["filetype"],selection["tkdescription"],selection["originalfileavailable"])
 def CheckVersion():
-    r = requests.get(f"{ASSET_BASE}/version.txt",verify=True,headers={"User-Agent":"-","Accept":"text/plain;q=1.0,*/*;q=0.0","Accept-Charset":"UTF-8;q=1.0,*;q=0.0","Accept-Language":"en-US;q=1.0,en;q=1.0,*;q=.0.0"})
+    r = session.get(f"{ASSET_BASE}/version.txt")
     serverversion = r.text
     if r.headers.get("Content-Type","") != "text/plain": return -1
     else: return serverversion
@@ -535,39 +685,40 @@ def main():
                 print("Invalid input.")
                 time.sleep(2.00)
         if ret == "y":
-            CleanupPatched()
+            Cleanup(patchdir=True,printmessage=True)
     DrawMenu()
-    CleanupTemp()
+    Cleanup(printmessage=True)
     print("All done!")
     print("You can find your patched file in ./patched/")
     input("Press ENTER to exit.")
+    return 0
 if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        CleanupTemp()
+        Cleanup(printmessage=True)
         print("Exiting...")
     except ValueError as e:
         print(f"Either a server or client error has occurred. Please try again later.\nDetails: {e}")
-        CleanupTempNoOutput()
+        Cleanup(printmessage=True)
     except FileNotFoundError as e:
         print(f"An error has occurred. Please try again.\nDetails:{e}")
-        CleanupTempNoOutput()
+        Cleanup()
     except requests.HTTPError as e:
         print(f"Either a network or server error has occurred.\nPlease check your internet connection and try again.\nDetails: {e}")
-        CleanupTempNoOutput()
+        Cleanup()
     except requests.ConnectionError:
         print(f"Either a network or server error has occurred.\nPlease check your internet connection and try again.")
-        CleanupTempNoOutput()
+        Cleanup()
     except requests.JSONDecodeError as e:
         print(f"A server error has occurred. Please try again later.\nDetails: {e}")
-        CleanupTempNoOutput()
+        Cleanup()
     except TypeError as e:
         print(f"A server error has occurred. Please try again later.\nDetails: {e}")
-        CleanupTempNoOutput()
+        Cleanup()
     except KeyError as e:
         print(f"A server error has occurred.\nWait a while and try again later. ({e})")
-        CleanupTempNoOutput()
+        Cleanup()
     except Exception as e:
         print(f"An error has occurred.\nDetails: {e}")
-        CleanupTempNoOutput()
+        Cleanup()

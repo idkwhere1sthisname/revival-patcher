@@ -72,7 +72,7 @@ session.verify = True
 session.headers.update({
     "User-Agent": "-",
     "Accept-Language": "en-US;q=1.0, en;q=1.0, *;q=.0.0",
-    "Accept-Encoding": "gzip;q=1.0, x-gzip;q=1.0, identity;q=0.9; *;q=0.5",
+    "Accept-Encoding": "gzip;q=1.0, x-gzip;q=1.0, identity;q=0.9, *;q=0.5",
     "Accept-Charset": "UTF-8;q=1.0, *;q=0.0",
 })
 

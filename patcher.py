@@ -22,6 +22,10 @@ from hashlib import md5,sha256
 import subprocess
 from pathlib import Path
 import platform
+from PIL import Image, ImageTk
+import tkinter as tk
+import io
+import ctypes
 
 REGIONMAP           = {"EUR":"Europe","USA":"USA","JPN":"Japan","KOR":"Korea"}
 CONSOLEMAP          = {"RVL":"Wii","TWL":"DSi"}
@@ -35,6 +39,9 @@ ASSET_BASE          = "https://img.idkwh.ct8.pl/patcher"
 PLATFORM            = platform.system().lower()
 SUPPORTED_PLATFORMS = ["windows"]
 
+PREVIEW_WHITELIST   = []
+WHITELIST_LOADED    = False
+
 # magic
 U8_MAGIC            = 0x55AA382D #U8
 LZ10_DOL            = 0x11004C43
@@ -47,7 +54,7 @@ ERR_001_SEQ         = bytes.fromhex("C0460A4BFED0753C03F80028000000408200") # se
 
 DEPENDENCIES    = {}
 
-VERSION         = "3.0"
+VERSION         = "3.2"
 FORE            = colorama.Fore
 BACK            = colorama.Back
 
@@ -58,12 +65,15 @@ else:
 TEMPDIR         = DIR/"temp"
 PATCHDIR        = DIR/"patched"
 
+INITIALWINTITLE = None
+
 session = requests.Session()
 session.verify = True
 session.headers.update({
     "User-Agent": "-",
     "Accept-Language": "en-US;q=1.0, en;q=1.0, *;q=.0.0",
-    "Accept-Encoding": "gzip;q=1.0, identity;q=0.9; *;q=0.5",
+    "Accept-Encoding": "gzip;q=1.0, x-gzip;q=1.0, identity;q=0.9; *;q=0.5",
+    "Accept-Charset": "UTF-8;q=1.0, *;q=0.0",
 })
 
 colorama.init(autoreset=True)
@@ -72,6 +82,28 @@ def _unix_path(path):
     path = str(path).replace("\\","/")
     return Path(path)
 
+def __saveconsoletitle():
+    global INITIALWINTILE
+    if PLATFORM == "windows":
+        bfr = ctypes.create_unicode_buffer(1024)
+        ctypes.windll.kernel32.GetConsoleTitleW(bfr,1024)
+        INITIALWINTILE = bfr.value
+    else:
+        sys.stdout.write("\033[22;0t")
+        sys.stdout.flush()
+def setConsoleTitle(newTitle):
+    if PLATFORM == "windows":
+        ctypes.windll.kernel32.SetConsoleTitleW(str(newTitle))
+    else:
+        sys.stdout.write(f"\033]0;{newTitle}\007")
+        sys.stdout.flush()
+def ResetConsoleTitle():
+    if PLATFORM == "windows":
+        if INITIALWINTITLE is not None:
+            ctypes.windll.kernel32.SetConsoleTitleW(str(INITIALWINTITLE))
+    else:
+        sys.stdout.write("\033[23;0t")
+        sys.stdout.flush()
 def bytereplace(file,old,new):
     with open(file,"rb") as f:
         data = f.read()
@@ -472,7 +504,63 @@ CLIENTALLOW     = {
     "downloadFile": dlfile,
     "copy": copyfile,
     "fixTicketCommonKey": FixTicketCommonKey,
+    "setConsoleTitle": setConsoleTitle,
 }
+
+def __isheadless():
+    if PLATFORM in ["windows","darwin"]:
+        return False
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return True
+    try:
+        root = tk.Tk()
+        root.withdraw()
+        root.destroy()
+        return False
+    except tk.TclError:
+        return True
+def __showremoteimage(imageURL,scale=1.0,title="Preview",bg="#1e1e1e",faviconURL=None):
+    global PREVIEW_WHITELIST, WHITELIST_LOADED
+    if not WHITELIST_LOADED:
+        raise TypeError("Whitelist not loaded.")
+    if not any(imageURL.startswith(url) for url in PREVIEW_WHITELIST if url.strip()):
+        raise ConnectionRefusedError(f"Preview URL not in whitelist")
+    im = Image.open(io.BytesIO(session.get(imageURL,timeout=25).content))
+    if scale != 1.0:
+        im = im.resize((int(im.width*scale),int(im.height*scale)),Image.Resampling.LANCZOS)
+    if PLATFORM == "windows":
+        try:
+            QualifiedAppID = f"Idkwh.Patcher.PreviewImage.{VERSION.replace('.','').replace(',','').replace(' ','')}"
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(QualifiedAppID)
+        except Exception:
+            pass
+    root = tk.Tk()
+    root.title(title)
+    root.configure(bg=bg)
+    root.resizable(False,False)
+    img = ImageTk.PhotoImage(im,master=root)
+    if faviconURL:
+        rfavicon = session.get(faviconURL,timeout=10)
+        if rfavicon.ok:
+            TEMPDIR.mkdir(exist_ok=True,parents=True)
+            tmpICON = TEMPDIR/"TmpIcon.ico"
+            tmpPNG = TEMPDIR/"TmpIcon.png"
+            if not tmpICON.is_file() or not tmpPNG.is_file():
+                base = Image.open(io.BytesIO(rfavicon.content)).convert("RGBA")
+                base.save(tmpICON,format="ICO",sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+                base.save(tmpPNG,format="PNG")
+            if PLATFORM == "windows":
+                root.iconbitmap(default=str(tmpICON))
+            else:
+                base_png = Image.open(tmpPNG).convert("RGBA")
+                icons = [ImageTk.PhotoImage(base_png.resize((s,s),Image.Resampling.LANCZOS),master=root) for s in (16,32,64)]
+                root.iconphoto(True,*icons)
+                root._icon_hrefs = icons
+                root.update_idletasks()
+    lbl = tk.Label(root,image=img,bg=bg,bd=0)
+    lbl.pack(padx=10,pady=10)
+    lbl.image = img
+    root.mainloop()
 
 def __executecmd(stepsJSON):
     variables = {}
@@ -507,8 +595,40 @@ def __getmd5(file):
             md.update(chunk)
     return md.hexdigest()
 def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fileSHA256=None): # not yet implemented
+    hasdisplay = not __isheadless()
+    faviconURL = f"{ASSET_BASE}/favicon.ico"
+    root = None
+    windowIcon = None
+    if hasdisplay:
+        root = tk.Tk()
+        root.withdraw()
+        root.resizable(True,True)
+        root.attributes("-topmost",True)
+        try:
+            TEMPDIR.mkdir(exist_ok=True,parents=True)
+            tmpICON = TEMPDIR/"TmpIcon.ico"
+            tmpPNG = TEMPDIR/"TmpIcon.png"
+            if not tmpICON.is_file() or not tmpPNG.is_file():
+                r = session.get(faviconURL,timeout=5)
+                r.raise_for_status()
+                base = Image.open(io.BytesIO(r.content)).convert("RGBA")
+                base.save(tmpICON,format="ICO",sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+                base.save(tmpPNG,format="PNG")
+            if PLATFORM == "windows":
+                root.iconbitmap(default=str(tmpICON))
+            else:
+                base_png = Image.open(tmpPNG).convert("RGBA")
+                icons = [ImageTk.PhotoImage(base_png.resize((s,s),Image.Resampling.LANCZOS),master=root) for s in (16,32,64)]
+                root.iconphoto(True,*icons)
+                root._icon_ref = icons
+                root.update_idletasks()
+        except:
+            pass
     while True:
-        file = filedialog.askopenfilename(filetypes=[(tkfileinfo,filetype)])
+        if hasdisplay:
+            file = filedialog.askopenfilename(parent=root,filetypes=[(tkfileinfo,filetype)])
+        else:
+            file = input(f"\nEnter the full path to the {filetype.removeprefix('.').upper().strip()} file, or press ENTER to cancel: ").strip().strip('"')
         if not file:
             try:
                 input("No file chosen.\nTo exit. press CTRL+C, or press ENTER to try again...")
@@ -517,17 +637,61 @@ def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fi
                 Cleanup()
                 sys.exit(0)
             continue
-        with open(file,"rb") as f:
-            recvmd5 = __getmd5(file)
+        if (not hasdisplay) and (not Path(file).exists()):
+            print(f"File not found: {file}")
+            continue
+        recvmd5 = __getmd5(file)
         if recvmd5.lower() == fileMD5.lower():
             print("MD5 matches! Proceeding...")
             time.sleep(0.5)
             return file
         print("MD5 mismatch (expected: %s, got: %s)"%(fileMD5.upper(),recvmd5.upper()))
         print("Please check if your file is correct and not corrupt.")
-def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=None,titleInfo=None,filetype=".wad",tkfileinfo="Installable Wii Channel",providedoriginalfile=False,fileSHA256=None):
+def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=None,titleInfo=None,filetype=".wad",tkfileinfo="Installable Wii Channel",providedoriginalfile=False,fileSHA256=None,title=None,description=None,previewURL=None,previewbg="#000000",previewScale=0.5):
     clearscreen()
+    hasdisplay = not __isheadless()
     console = str(console).strip().lower()
+    if (title or titleName) or description or previewURL:
+        header = title or titleName
+        if previewURL and WHITELIST_LOADED:
+            canpreview = (WHITELIST_LOADED and previewURL and hasdisplay)
+            iconURL = f"{ASSET_BASE}/favicon.ico"
+            while True:
+                print("-"*60)
+                print(f"{header:^60}")
+                print("-"*60)
+                if description:
+                    print(f"\nDescription: {description}\n")
+                else:
+                    print(f"\n(No description)\n")
+                if canpreview:
+                    choice = input("ENTER: Continue...\nP: Preview (opens in an external window)\n\nYour choice: ").strip().lower()
+                    if choice == 'p':
+                        __showremoteimage(previewURL,scale=previewScale,bg=previewbg,faviconURL=iconURL)
+                        clearscreen()
+                    elif choice == "":
+                        break
+                    else:
+                        print("Invalid choice...")
+                        time.sleep(2.00)
+                        clearscreen()
+                else:
+                    choice = input("ENTER: Continue...\n\nYour choice: ").lower().strip()
+                    if choice == "":
+                        break
+                    else:
+                        print("Invalid choice...")
+                        time.sleep(2.00)
+                        clearscreen()
+        else:
+            print("-"*60)
+            print(f"{header:^60}")
+            print("-"*60)
+            if description:
+                print(f"\nDescription: {description}\n")
+            else:
+                print(f"\n(No description)\n")
+            input("ENTER: Continue...\n\nYour choice: ")
     while True:
         clearscreen()
         print("Please choose a region for the patch.")
@@ -613,10 +777,28 @@ def SetRemoteDependencies():
         print("Please check back later. (%s)"%(PLATFORM.capitalize()))
         sys.exit(-1)
     DEPENDENCIES = resp.get(PLATFORM)
+def LoadWhiteList():
+    global WHITELIST_LOADED, PREVIEW_WHITELIST
+    if WHITELIST_LOADED:
+        return PREVIEW_WHITELIST
+    url = f"{ASSET_BASE}/preview_filter.ini"
+    r = session.get(url,timeout=15)
+    r.raise_for_status()
+    ContentType = r.headers.get("Content-Type","").lower()
+    if not any(ContentType.startswith(CntType) for CntType in ["application/x-www-form-urlencoded","text/plain"]):
+        raise TypeError("Error while fetching image preview whitelist... Please try again later")
+    PREVIEW_WHITELIST = [l.strip() for l in r.text.splitlines() if l.strip() and not l.strip().startswith(("#",";"))]
+    WHITELIST_LOADED = True
+    return PREVIEW_WHITELIST
 def DrawMenu():
     SetRemoteConfig()
     SetRemoteDependencies()
     DownloadRemoteDependencies()
+    if not __isheadless():
+        try:
+            LoadWhiteList()
+        except:
+            pass
     opt = __getremoteitemsJSON()
     clearscreen()
     while True:
@@ -634,12 +816,14 @@ def DrawMenu():
             print("Enter a valid number.")
             time.sleep(1)
     selection = opt[sel-1]
-    return __beginpatch(selection["console"],selection["steps"],selection["regions"],selection["title"],selection["fileMD5"],selection["version"],selection["titleId"],selection["titleAdditionalInfo"],selection["filetype"],selection["tkdescription"],selection["originalfileavailable"])
+    return __beginpatch(selection["console"],selection["steps"],selection["regions"],selection["title"],selection["fileMD5"],selection["version"],selection["titleId"],selection["titleAdditionalInfo"],selection["filetype"],selection["tkdescription"],selection["originalfileavailable"],title=selection["title"],description=selection["description"],previewURL=selection["preview"],previewbg=selection["previewbg"],previewScale=selection["previewScale"])
 def CheckVersion():
-    r = session.get(f"{ASSET_BASE}/version.txt")
+    r = session.get(f"{ASSET_BASE}/version.txt",timeout=5)
     serverversion = r.text
-    if r.headers.get("Content-Type","") != "text/plain": return -1
-    else: return serverversion
+    if not r.headers.get("Content-Type","").startswith("text/plain"):
+        return -1
+    else:
+        return serverversion
 def main():
     clearscreen()
     print("Checking if you're on the latest version...")
@@ -693,6 +877,7 @@ def main():
     input("Press ENTER to exit.")
     return 0
 if __name__ == "__main__":
+    __saveconsoletitle()
     try:
         main()
     except KeyboardInterrupt:
@@ -722,3 +907,5 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"An error has occurred.\nDetails: {e}")
         Cleanup()
+    finally:
+        ResetConsoleTitle()

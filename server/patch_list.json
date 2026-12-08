@@ -9,8 +9,16 @@
         ],
         "titleId": "0001000148434A50",
         "version": "258",
+        "preview": "https://img.idkwh.ct8.pl/iPlayer_Wii_Server/preview_1.png",
+        "description": "A proof-of-concept revival of the BBC iPlayer Wii channel",
+        "previewbg": "#0f0f0f",
+        "previewScale": 1.0,
         "steps": {
             "EUR": [
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Please wait..."
+                },
                 {
                     "type": "unpackWAD",
                     "path": "original.wad",
@@ -93,9 +101,17 @@
                     "type": "sendoutput",
                     "infile": "iplayer_patched.wad",
                     "outfilename": "BBC iPlayer Revival (Europe).wad"
+                },
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Done!"
                 }
             ],
             "USA": [
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Please wait..."
+                },
                 {
                     "type": "unpackWAD",
                     "path": "original.wad",
@@ -298,9 +314,17 @@
                     "type": "sendoutput",
                     "infile": "iplayer_patched.wad",
                     "outfilename": "BBC iPlayer Revival (USA).wad"
+                },
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Done!"
                 }
             ],
             "Europe (Kirby TV Dialog)": [
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Please wait..."
+                },
                 {
                     "type": "unpackWAD",
                     "path": "original.wad",
@@ -406,6 +430,10 @@
                     "type": "sendoutput",
                     "infile": "iplayer_patched.wad",
                     "outfilename": "BBC iPlayer Revival (Europe) (Kirby TV Dialog).wad"
+                },
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Done!"
                 }
             ]
         },
@@ -433,8 +461,16 @@
             "EUR",
             "USA"
         ],
+        "description": "revival of the Metroid Prime 3 Preview channel\nEuropean version not finished",
+        "previewbg": "#000000",
+        "previewScale": 1.0,
+        "preview": "https://img.idkwh.ct8.pl/mp3p-revival/1.png",
         "steps": {
             "EUR": [
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Please wait..."
+                },
                 {
                     "type": "unpackWAD",
                     "path": "original.wad",
@@ -522,9 +558,17 @@
                     "type": "sendoutput",
                     "infile": "mp3p-eu.wad",
                     "outfilename": "Metroid Prime 3 Preview Revival (Europe).wad"
+                },
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Done!"
                 }
             ],
             "USA": [
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Please wait..."
+                },
                 {
                     "type": "unpackWAD",
                     "path": "original.wad",
@@ -612,6 +656,10 @@
                     "type": "sendoutput",
                     "infile": "mp3p-us.wad",
                     "outfilename": "Metroid Prime 3 Preview Revival (USA).wad"
+                },
+                {
+                    "type": "setConsoleTitle",
+                    "newTitle": "Done!"
                 }
             ]
         }

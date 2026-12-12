@@ -18,37 +18,38 @@ Windows defender is stupid. We all know that. It marks almost every FOSS softwar
 
 ### Firefox
 
-<center>
-    <img src="https://img.idkwh.ct8.pl/patcher/readme/firefox-dl-blocked-1.png" width="350" alt="Firefox step 1"> <img src="https://img.idkwh.ct8.pl/patcher/readme/firefox-dl-blocked-2.png" width="263" alt="Firefox step 2">
-    <br>
+<div align="center">
+<img src="https://img.idkwh.ct8.pl/patcher/readme/firefox-dl-blocked-1.png" width="350" alt="Firefox step 1"> <img src="https://img.idkwh.ct8.pl/patcher/readme/firefox-dl-blocked-2.png" width="263" alt="Firefox step 2">
+<br>
 
-    images from: [askvg.com](https://www.askvg.com/)
-</center>
+images from: [askvg.com](https://www.askvg.com/)
+</div>
 
 <br>
 
 ### Chrome
 
-<center>
-    <img src="https://img.idkwh.ct8.pl/patcher/readme/chrome-blocked.jpeg" width="350" alt="Chromium unblock">
-    <br>
+<div align="center">
+<img src="https://img.idkwh.ct8.pl/patcher/readme/chrome-blocked.jpeg" width="350" alt="Chromium unblock">
+<br>
 
-    image from: [techpp.com](https://techpp.com/)
-</center>
+image from: [techpp.com](https://techpp.com/)
+</div>
 
 ### Edge
 
-<center>
-    <img src="https://img.idkwh.ct8.pl/patcher/readme/downloadblocked-edge.png" width="400" alt="Chromium unblock 2">
-    <br>
+<div align="center">
+<img src="https://img.idkwh.ct8.pl/patcher/readme/downloadblocked-edge.png" width="400" alt="Chromium unblock 2">
+<br>
 
-    image from: _sigh_... microsoft
-</center>
+image from: _sigh_... microsoft
+</div>
 
 ### SmartScreen warning
 
-<center>
-    <img src="https://img.idkwh.ct8.pl/patcher/readme/defender-smartscreen-1.png" height="300" alt="Defender smartscreen unblock 1"> <img src="https://img.idkwh.ct8.pl/patcher/readme/defender-smartscreen-2.png" height="302" alt="Defender smartscreen unblock 2">
-    <br>
-    Press on "More info" then "Run anyway"
-</center>
+<div align="center">
+<img src="https://img.idkwh.ct8.pl/patcher/readme/defender-smartscreen-1.png" height="300" alt="Defender smartscreen unblock 1"> <img src="https://img.idkwh.ct8.pl/patcher/readme/defender-smartscreen-2.png" height="302" alt="Defender smartscreen unblock 2">
+<br>
+
+Press on "More info" then "Run anyway"
+</div>

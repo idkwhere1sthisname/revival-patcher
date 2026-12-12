@@ -529,12 +529,6 @@
                     "directory": "mp3p-eu/00000002.tmp"
                 },
                 {
-                    "type": "decompressDOL",
-                    "path": "mp3p-eu\\00000001.app",
-                    "output": "mp3p-eu\\00000001.app",
-                    "isDOL": true
-                },
-                {
                     "type": "seekreplace",
                     "file": "mp3p-eu/00000001.app",
                     "offset": "0x00223E14",
@@ -625,12 +619,6 @@
                 {
                     "type": "rmdir",
                     "directory": "mp3p-us/00000002.tmp"
-                },
-                {
-                    "type": "decompressDOL",
-                    "path": "mp3p-us\\00000001.app",
-                    "output": "mp3p-us\\00000001.app",
-                    "isDOL": true
                 },
                 {
                     "type": "seekreplace",

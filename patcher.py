@@ -26,6 +26,7 @@ from PIL import Image, ImageTk
 import tkinter as tk
 import io
 import ctypes
+import contextlib
 
 REGIONMAP           = {"EUR":"Europe","USA":"USA","JPN":"Japan","KOR":"Korea"}
 CONSOLEMAP          = {"RVL":"Wii","TWL":"DSi"}
@@ -54,7 +55,7 @@ ERR_001_SEQ         = bytes.fromhex("C0460A4BFED0753C03F80028000000408200") # se
 
 DEPENDENCIES    = {}
 
-VERSION         = "3.2"
+VERSION         = "3.3"
 FORE            = colorama.Fore
 BACK            = colorama.Back
 
@@ -71,9 +72,12 @@ session = requests.Session()
 session.verify = True
 session.headers.update({
     "User-Agent": "-",
+    "Accept": "*/*",
+    "Connection": "keep-alive",
     "Accept-Language": "en-US;q=1.0, en;q=1.0, *;q=.0.0",
     "Accept-Encoding": "gzip;q=1.0, x-gzip;q=1.0, identity;q=0.9, *;q=0.5",
     "Accept-Charset": "UTF-8;q=1.0, *;q=0.0",
+    "Referer": "urn:wiipatcher:requestcontent",
 })
 
 colorama.init(autoreset=True)
@@ -81,7 +85,22 @@ colorama.init(autoreset=True)
 def _unix_path(path):
     path = str(path).replace("\\","/")
     return Path(path)
-
+@contextlib.contextmanager
+def __weird_random_numbers_fix():
+    stdoutfd = os.dup(1)
+    stderrfd = os.dup(2)
+    try:
+        with open(os.devnull,"w") as devnull:
+            os.dup2(devnull.fileno(),1)
+            os.dup2(devnull.fileno(),2)
+            yield
+    except OSError:
+        pass
+    finally:
+        os.dup2(stdoutfd,1)
+        os.dup2(stderrfd,2)
+        os.close(stdoutfd)
+        os.close(stderrfd)
 def __saveconsoletitle():
     global INITIALWINTILE
     if PLATFORM == "windows":
@@ -181,94 +200,84 @@ def unpackWAD(path,out):
     finalpath = TEMPDIR/path
     finaldir = TEMPDIR/out
     finaldir.mkdir(parents=True,exist_ok=True)
-    if PLATFORM == "windows":
-        sharpii = TEMPDIR/"Sharpii.exe"
-        cmd = [sharpii,"WAD","-u",finalpath,finaldir]
-        subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    else:
-        with open(finalpath,"rb") as f:
-            wadbytes = f.read()
-        wad = libWiiPy.title.WAD()
-        wad.load(wadbytes)
-        tmd = libWiiPy.title.TMD()
-        tmd.load(wad.get_tmd_data())
-        ticket = libWiiPy.title.Ticket()
-        ticket.load(wad.get_ticket_data())
-        tkey = ticket.get_title_key()
-        titleId = ticket.title_id.hex().lower()
-        ticketfile = finaldir/f"{titleId}.tik"
-        tmdfile = finaldir/f"{titleId}.tmd"
-        certfile = finaldir/f"{titleId}.cert"
-        certdata = wad.get_cert_data()
-        ticketdata = wad.get_ticket_data()
-        tmddata = wad.get_tmd_data()
-        imet = finaldir/"00000000.app"
-        trailer = finaldir/f"{titleId}.footer"
-        if ticketdata and not ticketfile.is_file():
-            ticketfile.write_bytes(ticketdata)
-        if tmddata and not tmdfile.is_file():
-            tmdfile.write_bytes(tmddata)
-        if certdata and not certfile.is_file():
-            certfile.write_bytes(certdata)
-        contentRegion = libWiiPy.title.ContentRegion()
-        contentRegion.load(wad.get_content_data(),tmd.content_records)
-        contents = contentRegion.get_contents(tkey)
-        for record,content in zip(tmd.content_records,contents):
-            contentId = record.content_id
-            contentName = f"{contentId:08X}.app"
-            outcontent = finaldir/contentName
-            with open(outcontent,"wb") as f:
-                f.write(content)
-        if imet.is_file() and not trailer.is_file():
-            shutil.copy2(imet,trailer)
+    with open(finalpath,"rb") as f:
+        wadbytes = f.read()
+    wad = libWiiPy.title.WAD()
+    wad.load(wadbytes)
+    tmd = libWiiPy.title.TMD()
+    tmd.load(wad.get_tmd_data())
+    ticket = libWiiPy.title.Ticket()
+    ticket.load(wad.get_ticket_data())
+    tkey = ticket.get_title_key()
+    titleId = ticket.title_id.hex().lower()
+    ticketfile = finaldir/f"{titleId}.tik"
+    tmdfile = finaldir/f"{titleId}.tmd"
+    certfile = finaldir/f"{titleId}.cert"
+    certdata = wad.get_cert_data()
+    ticketdata = wad.get_ticket_data()
+    tmddata = wad.get_tmd_data()
+    imet = finaldir/"00000000.app"
+    trailer = finaldir/f"{titleId}.footer"
+    if ticketdata and not ticketfile.is_file():
+        ticketfile.write_bytes(ticketdata)
+    if tmddata and not tmdfile.is_file():
+        tmdfile.write_bytes(tmddata)
+    if certdata and not certfile.is_file():
+        certfile.write_bytes(certdata)
+    contentRegion = libWiiPy.title.ContentRegion()
+    contentRegion.load(wad.get_content_data(),tmd.content_records)
+    contents = contentRegion.get_contents(tkey)
+    for record,content in zip(tmd.content_records,contents):
+        contentId = record.content_id
+        contentName = f"{contentId:08X}.app"
+        outcontent = finaldir/contentName
+        with open(outcontent,"wb") as f:
+            f.write(content)
+    if imet.is_file() and not trailer.is_file():
+        shutil.copy2(imet,trailer)
 def packWAD(path:Path,outwad:Path):
     print("Packing WAD...")
     path = TEMPDIR/path
     outwad = TEMPDIR/outwad
-    if PLATFORM == "windows":
-        sharpii = TEMPDIR/"Sharpii.exe"
-        cmd = [sharpii,"WAD","-p",path,outwad]
-        subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    else:
-        title = libWiiPy.title.Title()
-        tmds = list(path.glob("*.tmd"))
-        if not tmds:
-            raise FileNotFoundError("TMD file not found")
-        tmd = tmds[0]
-        titleId = tmd.stem.lower()
-        tik = path/f"{titleId}.tik"
-        cert = path/f"{titleId}.cert"
-        trailer = path/f"{titleId}.footer"
-        if not trailer.is_file():
-            trailer = path/f"{titleId}.trailer"
-        if not trailer.is_file():
-            trailer = path/"00000000.app"
-        if not trailer.is_file():
-            raise TypeError("Banner file not found")
-        for f in (tik,tmd):
-            if not f.is_file():
-                raise FileNotFoundError("Missing required file: %s"%(f))
-        with open(tmd,"rb") as f:
-            title.load_tmd(f.read())
-        with open(tik,"rb") as f:
-            title.load_ticket(f.read())
-        with open(cert,"rb") as f:
-            title.load_cert_chain(f.read())
-        title.load_content_records()
-        for record in title.tmd.content_records:
-            contentId = record.content_id
-            idx = record.index
-            contentType = record.content_type
-            contentIdFilename = f"{contentId:08X}.app"
-            contentIdPath = path/contentIdFilename
-            if not contentIdPath.is_file():
-                raise FileNotFoundError("Missing content ID #%s"%(str(contentId)))
-            with open(contentIdPath,"rb") as f:
-                contentIdBytes = f.read()
-            title.set_content(contentIdBytes,idx,contentId,contentType)
-        wad = title.dump_wad()
-        with open(outwad,"wb") as f:
-            f.write(wad)
+    title = libWiiPy.title.Title()
+    tmds = list(path.glob("*.tmd"))
+    if not tmds:
+        raise FileNotFoundError("TMD file not found")
+    tmd = tmds[0]
+    titleId = tmd.stem.lower()
+    tik = path/f"{titleId}.tik"
+    cert = path/f"{titleId}.cert"
+    trailer = path/f"{titleId}.footer"
+    if not trailer.is_file():
+        trailer = path/f"{titleId}.trailer"
+    if not trailer.is_file():
+        trailer = path/"00000000.app"
+    if not trailer.is_file():
+        raise TypeError("Banner file not found")
+    for f in (tik,tmd):
+        if not f.is_file():
+            raise FileNotFoundError("Missing required file: %s"%(f))
+    with open(tmd,"rb") as f:
+        title.load_tmd(f.read())
+    with open(tik,"rb") as f:
+        title.load_ticket(f.read())
+    with open(cert,"rb") as f:
+        title.load_cert_chain(f.read())
+    title.load_content_records()
+    for record in title.tmd.content_records:
+        contentId = record.content_id
+        idx = record.index
+        contentType = record.content_type
+        contentIdFilename = f"{contentId:08X}.app"
+        contentIdPath = path/contentIdFilename
+        if not contentIdPath.is_file():
+            raise FileNotFoundError("Missing content ID #%s"%(str(contentId)))
+        with open(contentIdPath,"rb") as f:
+            contentIdBytes = f.read()
+        title.set_content(contentIdBytes,idx,contentId,contentType)
+    wad = title.dump_wad()
+    with open(outwad,"wb") as f:
+        f.write(wad)
 def FixTicketCommonKey(path:Path,KeyType:int=0x00): # 0x0: wii, 0x1: korea, 0x2: vwii
     if PLATFORM == "windows":
         path = TEMPDIR/path
@@ -585,7 +594,7 @@ def clearscreen():
     else:
         subprocess.run("clear",shell=True)
 def __getremoteitemsJSON():
-    ret = session.get(f"{ASSET_BASE}/patch_list.json",verify=True,timeout=10,headers={"User-Agent":"-"})
+    ret = session.get(f"{ASSET_BASE}/patch_list.json",timeout=10)
     ret.raise_for_status()
     return json.loads(ret.content.decode("utf-8"))
 def __getmd5(file):
@@ -598,7 +607,6 @@ def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fi
     hasdisplay = not __isheadless()
     faviconURL = f"{ASSET_BASE}/favicon.ico"
     root = None
-    windowIcon = None
     if hasdisplay:
         root = tk.Tk()
         root.withdraw()
@@ -626,27 +634,34 @@ def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fi
             pass
     while True:
         if hasdisplay:
-            file = filedialog.askopenfilename(parent=root,filetypes=[(tkfileinfo,filetype)])
+            with __weird_random_numbers_fix():
+                file = filedialog.askopenfilename(parent=root,filetypes=[(tkfileinfo,filetype)])
         else:
-            file = input(f"\nEnter the full path to the {filetype.removeprefix('.').upper().strip()} file, or press ENTER to cancel: ").strip().strip('"')
+            file = input(f"Please select the {filetype.removeprefix('.').upper().strip()} file to continue (or press ENTER to cancel): ").strip().strip('"')
         if not file:
-            try:
-                input("No file chosen.\nTo exit. press CTRL+C, or press ENTER to try again...")
-            except KeyboardInterrupt:
-                print("\nExiting...")
-                Cleanup()
-                sys.exit(0)
+            while True:
+                sel = input("\nNo file was selected.\nENTER: Try again\nE: Exit\n\nYour choice: ").lower().strip()
+                if sel == "e":
+                    Cleanup(printmessage=True)
+                    sys.exit(0)
+                elif sel == "":
+                    break
+                else:
+                    print("\nInvalid choice. Please press ENTER to retry or E to exit.")
+                    time.sleep(2.0)
             continue
         if (not hasdisplay) and (not Path(file).exists()):
-            print(f"File not found: {file}")
+            print(f"\nThe file could not be found:\n{file}\nPlease check the file path and try again.")
             continue
         recvmd5 = __getmd5(file)
         if recvmd5.lower() == fileMD5.lower():
-            print("MD5 matches! Proceeding...")
+            print("\nFile verified successfully! The checksum matches...")
             time.sleep(0.5)
             return file
-        print("MD5 mismatch (expected: %s, got: %s)"%(fileMD5.upper(),recvmd5.upper()))
-        print("Please check if your file is correct and not corrupt.")
+        print("\nThe selected file doesn't appear to be the correct one.")
+        print(f"Expected checksum: {fileMD5.upper()}")
+        print(f"Received checksum: {recvmd5.upper()}")
+        print("Please make sure you've selected the correct file and that it hasn't been damaged.")
 def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=None,titleInfo=None,filetype=".wad",tkfileinfo="Installable Wii Channel",providedoriginalfile=False,fileSHA256=None,title=None,description=None,previewURL=None,previewbg="#000000",previewScale=0.5):
     clearscreen()
     hasdisplay = not __isheadless()
@@ -657,9 +672,9 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
             canpreview = (WHITELIST_LOADED and previewURL and hasdisplay)
             iconURL = f"{ASSET_BASE}/favicon.ico"
             while True:
-                print("-"*60)
+                print("="*60)
                 print(f"{header:^60}")
-                print("-"*60)
+                print("="*60)
                 if description:
                     print(f"\nDescription: {description}\n")
                 else:
@@ -672,7 +687,7 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
                     elif choice == "":
                         break
                     else:
-                        print("Invalid choice...")
+                        print("Please select an option from the list.")
                         time.sleep(2.00)
                         clearscreen()
                 else:
@@ -680,21 +695,24 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
                     if choice == "":
                         break
                     else:
-                        print("Invalid choice...")
+                        print("Please select an option from the list.")
                         time.sleep(2.00)
                         clearscreen()
         else:
-            print("-"*60)
+            print("="*60)
             print(f"{header:^60}")
-            print("-"*60)
+            print("="*60)
             if description:
                 print(f"\nDescription: {description}\n")
             else:
-                print(f"\n(No description)\n")
+                print("\nNo description is available for this revival.\n")
             input("ENTER: Continue...\n\nYour choice: ")
     while True:
         clearscreen()
-        print("Please choose a region for the patch.")
+        print("="*60)
+        print(f"{'Select your region':^60}")
+        print("="*60)
+        print("\nPlease select the target region.\n")
         available = list(stepsJSON.keys())
         for i,rgn in enumerate(available,1):
             print(f"{i}: {REGIONMAP.get(rgn,rgn)}")
@@ -704,7 +722,7 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
             print("Invalid choice.")
             time.sleep(1.0)
         except ValueError:
-            print("Enter a valid number")
+            print("Please enter a valid number.")
             time.sleep(1.0)
     region = available[sel-1]
     if isinstance(fileMD5,dict):
@@ -719,20 +737,20 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
         print("Please provide a %s for %s.\n(MD5: %s)"%(filetype.strip(".").upper(),titleName,regionMD5))
     file = __openfileEx(regionMD5,filetype,tkfileinfo,None)
     TEMPDIR.mkdir(parents=True,exist_ok=True)
-    totmp = TEMPDIR/"original.wad"
+    totmp = TEMPDIR/f"original.{filetype.strip('.').lower()}"
     shutil.copy2(file,totmp)
     filteredseq = stepsJSON[region]
     __executecmd(filteredseq)
 # unused for now
 def __getconfig():
     URL = f"{ASSET_BASE}/config.json"
-    ret = session.get(f"{URL}")
+    ret = session.get(URL)
     ret.raise_for_status()
     return ret.json()
 
-def _fixreadonly(func,path):
+def _fixreadonly(func,path:Path):
     try:
-        os.chmod(path,stat.S_IWRITE)
+        path.chmod(stat.S_IWRITE | stat.S_IREAD)
         func(path)
     except Exception:
         pass
@@ -803,17 +821,20 @@ def DrawMenu():
     clearscreen()
     while True:
         clearscreen()
-        print("Select an option, or press CTRL+C to exit.")
+        print("="*60)
+        print(f"{'Available Revivals':^60}")
+        print("="*60)
+        print("\nWelcome! Please select an option.\n")
         for v in opt:
             print(f"{v['index']}: {v['title']}")
         try:
             sel = int(input("\nYour choice: "))
             if 1 <= sel <= len(opt):
                 break
-            print("Invalid choice.")
+            print("Please select a number from the list.")
             time.sleep(1)
         except ValueError:
-            print("Enter a valid number.")
+            print("Please enter a valid number.")
             time.sleep(1)
     selection = opt[sel-1]
     return __beginpatch(selection["console"],selection["steps"],selection["regions"],selection["title"],selection["fileMD5"],selection["version"],selection["titleId"],selection["titleAdditionalInfo"],selection["filetype"],selection["tkdescription"],selection["originalfileavailable"],title=selection["title"],description=selection["description"],previewURL=selection["preview"],previewbg=selection["previewbg"],previewScale=selection["previewScale"])

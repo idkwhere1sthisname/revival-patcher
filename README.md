@@ -11,3 +11,44 @@ Similarly to Universal Updater on the 3DS, it gets instructions from a server to
 ## Download
 
 The latest releases are available [here](https://github.com/idkwhere1sthisname/revival-patcher/releases/latest).
+
+## Notice
+
+Windows defender is stupid. We all know that. It marks almost every FOSS software as a false positive, and this is no exception. Here is a small section on how to unblock "insecure" downloads.
+
+### Firefox
+
+<center>
+    <img src="https://img.idkwh.ct8.pl/patcher/readme/firefox-dl-blocked-1.png" width="350" alt="Firefox step 1"> <img src="https://img.idkwh.ct8.pl/patcher/readme/firefox-dl-blocked-2.png" width="263" alt="Firefox step 2">
+    <br>
+
+    images from: [askvg.com](https://www.askvg.com/)
+</center>
+
+<br>
+
+### Chrome
+
+<center>
+    <img src="https://img.idkwh.ct8.pl/patcher/readme/chrome-blocked.jpeg" width="350" alt="Chromium unblock">
+    <br>
+
+    image from: [techpp.com](https://techpp.com/)
+</center>
+
+### Edge
+
+<center>
+    <img src="https://img.idkwh.ct8.pl/patcher/readme/downloadblocked-edge.png" width="400" alt="Chromium unblock 2">
+    <br>
+
+    image from: _sigh_... microsoft
+</center>
+
+### SmartScreen warning
+
+<center>
+    <img src="https://img.idkwh.ct8.pl/patcher/readme/defender-smartscreen-1.png" height="300" alt="Defender smartscreen unblock 1"> <img src="https://img.idkwh.ct8.pl/patcher/readme/defender-smartscreen-2.png" height="302" alt="Defender smartscreen unblock 2">
+    <br>
+    Press on "More info" then "Run anyway"
+</center>

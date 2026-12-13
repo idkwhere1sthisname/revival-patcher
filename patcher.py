@@ -36,7 +36,7 @@ CMPT_KEY            = libWiiPy.title.get_common_key(2)
 TWL_COMMON_KEY      = libTWLPy.get_common_key(0)
 REMOTE_CONFIG       = {}
 APPLOADER           = None
-ASSET_BASE          = "https://img.idkwh.ct8.pl/patcher"
+ASSET_BASE          = "https://patcher.idkwhereisthis.name"
 PLATFORM            = platform.system().lower()
 SUPPORTED_PLATFORMS = ["windows"]
 

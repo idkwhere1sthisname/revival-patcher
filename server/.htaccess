@@ -1,0 +1,23 @@
+RewriteEngine On
+Options -Indexes
+
+<IfModule mod_headers.c>
+    Header set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+    Header set Content-Signal "search=no, ai-input=no, ai-train=no"
+    Header set Permissions-Policy "interest-cohort=()"
+    Header set Content-Security-Policy "frame-ancestors 'none'"
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "NONE"
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET,POST,HEAD,OPTIONS"
+    Header set Access-Control-Allow-Headers "Content-Type"
+    Header set X-Permitted-Cross-Domain-Policies "none"
+    Header set Access-Control-Max-Age "86400"
+</IfModule>
+
+AddType application/json .db
+AddType text/plain .ini
+
+RewriteRule ^latest$ latest.php [L]
+RewriteRule ^(latest|(?:patch_list|dependencies|config)(?=\.json$))(?:\.json)?$ $1.php [L]
+RewriteRule ^_(patch_list|config|dependencies)\.json$ - [L,R=404]

@@ -9,7 +9,7 @@
         ],
         "titleId": "0001000148434A50",
         "version": "258",
-        "preview": "https://img.idkwh.ct8.pl/iPlayer_Wii_Server/preview_1.png",
+        "preview": "https://assets.idkwhereisthis.name/iPlayer_Wii_Server/preview_1.png",
         "description": "A proof-of-concept revival of the BBC iPlayer Wii channel.",
         "previewbg": "#0f0f0f",
         "previewScale": 1.0,
@@ -38,7 +38,7 @@
                 },
                 {
                     "type": "downloadIps",
-                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/startup.ips",
+                    "url": "https://patcher.idkwhereisthis.name/iplayer/startup.ips",
                     "output": "startup.ips"
                 },
                 {
@@ -131,7 +131,7 @@
                 },
                 {
                     "type": "downloadIps",
-                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/startup.ips",
+                    "url": "https://patcher.idkwhereisthis.name/iplayer/startup.ips",
                     "output": "startup.ips"
                 },
                 {
@@ -344,7 +344,7 @@
                 },
                 {
                     "type": "downloadIps",
-                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/startup.ips",
+                    "url": "https://patcher.idkwhereisthis.name/iplayer/startup.ips",
                     "output": "startup.ips"
                 },
                 {
@@ -355,7 +355,7 @@
                 },
                 {
                     "type": "downloadIps",
-                    "url": "https://img.idkwh.ct8.pl/patcher/iplayer/dialog.ips",
+                    "url": "https://patcher.idkwhereisthis.name/iplayer/dialog.ips",
                     "output": "ktvdialog.ips"
                 },
                 {
@@ -464,7 +464,7 @@
         "description": "revival of the Metroid Prime 3 Preview channel\nEuropean version not finished",
         "previewbg": "#000000",
         "previewScale": 1.0,
-        "preview": "https://img.idkwh.ct8.pl/mp3p-revival/1.png",
+        "preview": "https://assets.idkwhereisthis.name/mp3p-revival/1.png",
         "steps": {
             "EUR": [
                 {

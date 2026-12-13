@@ -55,7 +55,7 @@ ERR_001_SEQ         = bytes.fromhex("C0460A4BFED0753C03F80028000000408200") # se
 
 DEPENDENCIES    = {}
 
-VERSION         = "3.3"
+VERSION         = "3.4"
 FORE            = colorama.Fore
 BACK            = colorama.Back
 

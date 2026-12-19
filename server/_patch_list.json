@@ -2,7 +2,7 @@
     {
         "index": 1,
         "title": "BBC iPlayer",
-        "titleAdditionalInfo": "Please provide an original WAD file for BBC iPlayer v258, as it's missing the ticket on NUS.\n(MD5: %s)",
+        "titleAdditionalInfo": "Please provide an original WAD file for BBC iPlayer v258, as it's missing the ticket on NUS.\n(SHA256: %s)",
         "regions": [
             "EUR",
             "USA"
@@ -438,7 +438,7 @@
             ]
         },
         "originalfileavailable": false,
-        "fileMD5": "8199A2F856BBD282068D89EB53160BAE",
+        "fileSHA256": "8acb5fb62071bf0a059d1285a86806c0a154457e461803e03d286b451b780a37",
         "filetype": ".wad",
         "tkdescription": "Installable Wii Channel",
         "console": "RVL"
@@ -446,14 +446,14 @@
     {
         "index": 2,
         "title": "Metroid Prime 3 Preview",
-        "titleAdditionalInfo": "Please provide an original WAD file for Metroid Prime 3 Preview, as it's missing the ticket on NUS.\n(MD5: %s)",
+        "titleAdditionalInfo": "Please provide an original WAD file for Metroid Prime 3 Preview, as it's missing the ticket on NUS.\n(SHA256 hash: %s)",
         "originalfileavailable": false,
         "filetype": ".wad",
         "tkdescription": "Installable Wii Channel",
         "console": "RVL",
-        "fileMD5": {
-            "EUR": "2182AE9031861EAA3DA19D5BC5120A1B",
-            "USA": "2140D8010D6ABA0FB273EF62C2AF3FA4"
+        "fileSHA256": {
+            "EUR": "10da8d214e1b3cdd18a1b012e62c086da39b3c26e1c3acd5fe4f05a03ba28115",
+            "USA": "58cc912757f3ae1dec0267f30006c10aec33c6f89e6984751401d108dd36ac82"
         },
         "titleId": "",
         "version": "0",

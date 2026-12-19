@@ -18,7 +18,7 @@ import colorama
 from tkinter import filedialog
 import json
 import stat
-from hashlib import md5,sha256
+from hashlib import sha256
 import subprocess
 from pathlib import Path
 import platform
@@ -597,13 +597,13 @@ def __getremoteitemsJSON():
     ret = session.get(f"{ASSET_BASE}/patch_list.json",timeout=10)
     ret.raise_for_status()
     return json.loads(ret.content.decode("utf-8"))
-def __getmd5(file):
-    md = md5()
+def __getsha256(file):
+    hash = sha256()
     with open(file,"rb") as f:
         for chunk in iter(lambda:f.read(1024*1024),b""):
-            md.update(chunk)
-    return md.hexdigest()
-def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fileSHA256=None): # not yet implemented
+            hash.update(chunk)
+    return hash.hexdigest()
+def __openfileEx(filesha256,filetype=".wad",tkfileinfo="Installable Wii Channel"): # not yet implemented
     hasdisplay = not __isheadless()
     faviconURL = f"{ASSET_BASE}/favicon.ico"
     root = None
@@ -653,16 +653,16 @@ def __openfileEx(fileMD5,filetype=".wad",tkfileinfo="Installable Wii Channel",fi
         if (not hasdisplay) and (not Path(file).exists()):
             print(f"\nThe file could not be found:\n{file}\nPlease check the file path and try again.")
             continue
-        recvmd5 = __getmd5(file)
-        if recvmd5.lower() == fileMD5.lower():
+        recvsha256 = __getsha256(file)
+        if recvsha256.lower() == filesha256.lower():
             print("\nFile verified successfully! The checksum matches...")
             time.sleep(0.5)
             return file
         print("\nThe selected file doesn't appear to be the correct one.")
-        print(f"Expected checksum: {fileMD5.upper()}")
-        print(f"Received checksum: {recvmd5.upper()}")
+        print(f"Expected checksum: {filesha256.upper()}")
+        print(f"Received checksum: {filesha256.upper()}")
         print("Please make sure you've selected the correct file and that it hasn't been damaged.")
-def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=None,titleInfo=None,filetype=".wad",tkfileinfo="Installable Wii Channel",providedoriginalfile=False,fileSHA256=None,title=None,description=None,previewURL=None,previewbg="#000000",previewScale=0.5):
+def __beginpatch(console,stepsJSON,regions,titleName,fileSHA256,version=0,titleId=None,titleInfo=None,filetype=".wad",tkfileinfo="Installable Wii Channel",providedoriginalfile=False,title=None,description=None,previewURL=None,previewbg="#000000",previewScale=0.5):
     clearscreen()
     hasdisplay = not __isheadless()
     console = str(console).strip().lower()
@@ -725,17 +725,17 @@ def __beginpatch(console,stepsJSON,regions,titleName,fileMD5,version=0,titleId=N
             print("Please enter a valid number.")
             time.sleep(1.0)
     region = available[sel-1]
-    if isinstance(fileMD5,dict):
-        if region not in fileMD5:
-            raise ValueError(f"No MD5 hash found for region: {region}")
-        regionMD5 = fileMD5[region]
+    if isinstance(fileSHA256,dict):
+        if region not in fileSHA256:
+            raise ValueError(f"No SHA256 hash found for region: {region}")
+        regionSHA256 = fileSHA256[region]
     else:
-        regionMD5 = fileMD5
+        regionSHA256 = fileSHA256
     if titleInfo is not None:
-        print(titleInfo%regionMD5)
+        print(titleInfo%regionSHA256)
     else:
-        print("Please provide a %s for %s.\n(MD5: %s)"%(filetype.strip(".").upper(),titleName,regionMD5))
-    file = __openfileEx(regionMD5,filetype,tkfileinfo,None)
+        print("Please provide a %s for %s.\n(SHA256: %s)"%(filetype.strip(".").upper(),titleName,regionSHA256))
+    file = __openfileEx(regionSHA256,filetype,tkfileinfo)
     TEMPDIR.mkdir(parents=True,exist_ok=True)
     totmp = TEMPDIR/f"original.{filetype.strip('.').lower()}"
     shutil.copy2(file,totmp)
@@ -837,7 +837,7 @@ def DrawMenu():
             print("Please enter a valid number.")
             time.sleep(1)
     selection = opt[sel-1]
-    return __beginpatch(selection["console"],selection["steps"],selection["regions"],selection["title"],selection["fileMD5"],selection["version"],selection["titleId"],selection["titleAdditionalInfo"],selection["filetype"],selection["tkdescription"],selection["originalfileavailable"],title=selection["title"],description=selection["description"],previewURL=selection["preview"],previewbg=selection["previewbg"],previewScale=selection["previewScale"])
+    return __beginpatch(selection["console"],selection["steps"],selection["regions"],selection["title"],selection["fileSHA256"],selection["version"],selection["titleId"],selection["titleAdditionalInfo"],selection["filetype"],selection["tkdescription"],selection["originalfileavailable"],title=selection["title"],description=selection["description"],previewURL=selection["preview"],previewbg=selection["previewbg"],previewScale=selection["previewScale"])
 def CheckVersion():
     r = session.get(f"{ASSET_BASE}/version.txt",timeout=5)
     serverversion = r.text
@@ -894,7 +894,7 @@ def main():
     DrawMenu()
     Cleanup(printmessage=True)
     print("All done!")
-    print("You can find your patched file in ./patched/")
+    print("You can find your patched file in %s"%(str(PATCHDIR)))
     input("Press ENTER to exit.")
     return 0
 if __name__ == "__main__":
